@@ -102,7 +102,7 @@ All of these can go in `config.py` or environment variables.
 | `PAYMENT_QR`, `PAYMENT_TEXT` | **Change these before selling premium.** The defaults are placeholders |
 | `TMDB`, `TMDB_API_KEY` | Movie details and posters |
 | `VERIFY`, `SHORTLINK_MODE` | Verification and shortlinks (see `info.py` for their URL and API names) |
-| `CLONE_MODE`, `PUBLIC_FILE_CHANNEL` | Let users create clone bots. Clones send files through this public channel, so the main bot and each clone must be admin there |
+| `CLONE_MODE`, `PUBLIC_FILE_CHANNEL` | Let users create clone bots. Clones send files through this public channel, so the main bot must be admin there. |
 
 Every setting and its default is listed in [`info.py`](info.py).
 
@@ -134,7 +134,7 @@ VERIFY_TIME = "10hour"   # 30min, 10hour, 1day ...
 
 ## 🙏 Credits
 
-Based on [VJ-Filter-Bot](https://github.com/VJBots/VJ-Filter-Bot) by [Tech VJ](https://youtube.com/@Tech_VJ), built on [EvaMaria](https://t.me/TeamEvamaria). Uses [Kurigram](https://github.com/kurigram-org/kurigram).
+**Based on [VJ-Filter-Bot](https://github.com/VJBots/VJ-Filter-Bot) by [Tech VJ](https://youtube.com/@Tech_VJ), built on [EvaMaria](https://t.me/TeamEvamaria). Uses [Kurigram](https://github.com/kurigram-org/kurigram).**
 
 ## 📄 License
 
