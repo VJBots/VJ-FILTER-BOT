@@ -72,7 +72,7 @@ async def if_active(user_id, group_id):
 
 async def make_active(user_id, group_id):
     update = await run(mycol.update_one, {'_id': user_id}, {'$set': {'active_group': group_id}})
-    return update.modified_count != 0
+    return update.matched_count != 0  # already active is not an error
 
 
 async def make_inactive(user_id):

@@ -142,7 +142,7 @@ class Database:
 
     async def ban_user(self, user_id, ban_reason="No Reason"):
         ban_status = dict(is_banned=True, ban_reason=ban_reason)
-        await self.col.update_one({'id': user_id}, {'$set': {'ban_status': ban_status}})
+        await self.col.update_one({'id': user_id}, {'$set': {'ban_status': ban_status}, '$setOnInsert': {'name': str(user_id)}}, upsert=True)
         self._bans.forget(int(user_id))
 
     async def get_ban_status(self, id):
