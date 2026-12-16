@@ -25,10 +25,6 @@ I'm <a href='https://t.me/{}'>{}</a> 🤖
 
 <blockquote>🔎 Send me the name of a movie or series and I'll search for it.</blockquote>"""
 
-    HELP_TXT = """<b>📚 Help Center</b>
-
-Hey <b>{}</b>, pick a topic below to see what I can do 👇"""
-
     ABOUT_TXT = """<b>🤖 About VJ Filter Bot</b>
 
 <blockquote>🏷 <b>Name</b> ›  <a href='https://t.me/{}'>{}</a>
@@ -99,131 +95,6 @@ Pick an option below 👇"""
     TRIAL_USED_TXT = """<b>⚠️ Trial already used</b>
 
 Tap below to see the premium plans 💎"""
-
-    MANUELFILTER_TXT = """<b>📝 Filters</b>
-
-A filter is an automatic reply. Set one for a keyword and I'll answer whenever that keyword appears in a message.
-
-<blockquote>🛡 I need admin rights in the chat
-👮 Only admins can add filters
-🔔 Alert buttons are limited to 64 characters</blockquote>
-
-<b>⌨️ Commands</b>
-▸ /filter  ›  add a filter
-▸ /filters  ›  list the filters in this chat
-▸ /del  ›  delete one filter
-▸ /delall  ›  delete all filters <i>(chat owner only)</i>"""
-
-    BUTTON_TXT = """<b>🔘 Buttons</b>
-
-I support URL buttons and alert buttons on any media type.
-
-<blockquote>ℹ️ Telegram needs some message content with buttons
-✍️ Format buttons in Markdown, as shown below</blockquote>
-
-<b>🔗 URL button</b>
-<code>[Button Text](buttonurl:https://t.me/vj_bots/3)</code>
-
-<b>🔔 Alert button</b>
-<code>[Button Text](buttonalert:This is an alert message)</code>"""
-
-    AUTOFILTER_TXT = """<b>🤖 Auto Filter</b>
-
-<b>📥 Index a channel</b>
-<blockquote>1️⃣ Make me an admin of your channel (if it's private)
-2️⃣ Keep the channel free of adult and fake files
-3️⃣ Forward me the last message, with quotes. I'll add every file to my database</blockquote>
-
-<b>⚙️ Turn it on in a group</b>
-<blockquote>1️⃣ Add me to the group as an admin
-2️⃣ Send /connect to link the group to me
-3️⃣ Open /settings in my PM and turn on Auto Filter</blockquote>"""
-
-    CONNECTION_TXT = """<b>🔗 Connections</b>
-
-Connect a group to my PM to manage its filters without spamming the group.
-
-<blockquote>👮 Only admins can add a connection</blockquote>
-
-<b>⌨️ Commands</b>
-▸ /connect  ›  connect a chat to your PM
-▸ /disconnect  ›  disconnect from a chat
-▸ /connections  ›  list your connections"""
-
-    EXTRAMOD_TXT = """<b>🧩 Extra Modules</b>
-
-👨‍💻 Maintained by <a href='{}'>Owner</a>
-📢 Updates: <a href='{}'>Update channel</a>
-
-<b>⌨️ Commands</b>
-▸ /id  ›  get the ID of a user
-▸ /info  ›  get information about a user
-▸ /telegraph  ›  upload a photo or video under 5 MB for a Telegraph link
-▸ /tts  ›  convert text to voice
-▸ /font  ›  stylish text, e.g. <code>/font hi</code>"""
-
-    ADMIN_TXT = """<b>🛡 Admin Tools</b>
-
-<blockquote>🔒 These commands work for my admins only</blockquote>
-
-<b>🔨 Moderation</b>
-▸ /ban  ›  ban a user
-▸ /unban  ›  unban a user
-▸ /disable  ›  disable a chat
-▸ /leave  ›  leave a chat
-
-<b>📊 Information</b>
-▸ /logs  ›  recent errors
-▸ /stats  ›  file counts in the database <i>(anyone can use it)</i>
-▸ /users  ›  my users and their IDs
-▸ /chats  ›  my chats and their IDs
-▸ /channel  ›  connected channels
-
-<b>📣 Messages</b>
-▸ /broadcast  ›  message all users
-▸ /grp_broadcast  ›  message all connected groups
-
-<b>📂 Files and filters</b>
-▸ /delete  ›  delete a file from the database
-▸ /gfilter  ›  add a global filter
-▸ /gfilters  ›  list global filters
-▸ /delg  ›  delete one global filter
-▸ /delallg  ›  delete all global filters
-
-<b>🙋 Requests</b>
-▸ /request  ›  send a movie or series request to the admins <i>(support group only, anyone can use it)</i>"""
-
-    SEC_STATUS_TXT = """<b>📊 Database Status</b>
-
-<blockquote>👤 <b>Users</b> ›  <code>{}</code>
-💬 <b>Chats</b> ›  <code>{}</code>
-📂 <b>Files</b> ›  <code>{}</code></blockquote>
-
-<b>💾 Storage</b>
-<blockquote>🔴 Used ›  <code>{} MB</code>
-🟢 Free ›  <code>{} MB</code></blockquote>"""
-
-    STATUS_TXT = """<b>📊 Database Status</b>
-
-📂 <b>Total files in all databases</b> ›  <code>{}</code>
-
-<b>👥 Users database</b>
-<blockquote>👤 Users ›  <code>{}</code>
-💬 Chats ›  <code>{}</code></blockquote>
-
-<b>🗃 File database 1</b>
-<blockquote>📂 Files ›  <code>{}</code>
-🔴 Used ›  <code>{} MB</code>
-🟢 Free ›  <code>{} MB</code></blockquote>
-
-<b>🗃 File database 2</b>
-<blockquote>📂 Files ›  <code>{}</code>
-🔴 Used ›  <code>{} MB</code>
-🟢 Free ›  <code>{} MB</code></blockquote>
-
-<b>🗄 Other database</b>
-<blockquote>🔴 Used ›  <code>{} MB</code>
-🟢 Free ›  <code>{} MB</code></blockquote>"""
 
     LOG_TEXT_G = """<b>#NewGroup</b> 🆕
 
@@ -297,77 +168,12 @@ Did you mean one of these? 👇"""
 
 ⚡ <i>Found in {remaining_seconds}s  ·  Requested by {message.from_user.mention}</i>"""
 
-    ALL_FILTERS = """<b>📝 Hi {}, here are my three types of filters</b> 👇"""
-
-    GFILTER_TXT = """<b>🌐 Global Filters</b>
-
-Global filters are set by my admins and work in every group.
-
-<b>⌨️ Commands</b>
-▸ /gfilter  ›  create a global filter
-▸ /gfilters  ›  view all global filters
-▸ /delg  ›  delete one global filter
-▸ /delallg  ›  delete all global filters"""
-
-    FILE_STORE_TXT = """<b>🗂 File Store</b>
-
-Turn one or many files into a shareable link 🔗
-
-<b>⌨️ Commands</b>
-▸ /link  ›  link for a single file
-▸ /batch  ›  link for multiple files
-▸ /plink  ›  like /link, with forward restrictions
-▸ /pbatch  ›  like /batch, with forward restrictions"""
-
-    TELE_TXT = """<b>🖼 Telegraph</b>
-
-Upload a picture or short video (under 5 MB) and get a Telegraph link.
-
-<b>⌨️ Command</b>
-▸ /telegraph  ›  send me a picture or video
-
-<blockquote>ℹ️ Works in groups and PMs
-👥 Everyone can use it</blockquote>"""
-
     PROGRESS_BAR = """\n
 <b>✏️ Renaming your file...</b>
 <blockquote>🗂 <b>Size</b> ›  {1} | {2}
 ⏳ <b>Done</b> ›  {0}%
 🚀 <b>Speed</b> ›  {3}/s
 ⏱ <b>Left</b> ›  {4}</blockquote>"""
-
-    STICKER_TXT = """<b>🎭 Sticker ID</b>
-
-Find the ID of any sticker.
-
-<b>⌨️ Command</b>
-▸ /stickerid  ›  reply to a sticker"""
-
-    FONT_TXT = """<b>🔤 Font Styles</b>
-
-Change your text into stylish fonts.
-
-<b>⌨️ Command</b>
-▸ /font  ›  <code>/font your text</code>
-▸ Example  ›  <code>/font hello</code>"""
-
-    JSON_TXT = """<b>🧾 JSON</b>
-
-I return the JSON of any replied message with /json
-
-<b>✨ Features</b>
-<blockquote>✏️ Edited-message JSON
-💬 PM support
-👥 Group support</blockquote>
-
-<i>⚠️ Everyone can use this command. If someone spams it, the bot bans them from the group automatically.</i>"""
-
-    SHARE_TXT = """<b>🔗 Share Text</b>
-
-Get a share URL for your text.
-
-<b>⌨️ Command</b>
-▸ /share  ›  <code>/share your text</code>"""
 
     RESTART_TXT = """<b>🔄 Bot Restarted!</b>
 
@@ -518,27 +324,3 @@ Get a share URL for your text.
 <code>/set_tutorial https://t.me/your_channel/1</code>
 
 🎬 <i>آپ کی ٹیوٹوریل ویڈیو آپ کے گروپ میں بھی شامل ہو جائے گی۔</i>"""
-
-    RENAME_TXT = """<b>✏️ File Rename Tools</b>
-
-<b>🖼 Thumbnail</b>
-▸ /set_thumb  ›  send a picture to set your thumbnail
-▸ /del_thumb  ›  delete your old thumbnail
-▸ /view_thumb  ›  see your current thumbnail
-
-<b>📝 Custom caption</b>
-▸ /set_caption  ›  set a custom caption
-▸ /see_caption  ›  see your custom caption
-▸ /del_caption  ›  delete your custom caption
-
-<b>Example</b>
-<code>/set_caption 📕 File Name: {filename}
-💾 Size: {filesize}
-⏰ Duration: {duration}</code>
-
-<b>✏️ Rename a file</b>
-▸ /rename  ›  send any file, tap rename, type the new name, then choose <b>document / video / audio</b>"""
-
-    STREAM_TXT = """<b>🎬 Stream &amp; Download Links</b>
-
-Reply to any file with /stream (or send /stream, then the file) to get watch and download links 🔗"""

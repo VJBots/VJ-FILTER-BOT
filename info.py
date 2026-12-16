@@ -5,7 +5,6 @@
 
 import re
 import os
-import datetime
 import config as _config
 import panel_store
 from Script import script 
@@ -165,7 +164,6 @@ LANGUAGES = ["malayalam", "mal", "tamil", "tam" ,"english", "eng", "hindi", "hin
 SEASONS = ["season 1", "season 2", "season 3", "season 4", "season 5", "season 6", "season 7", "season 8", "season 9", "season 10"]
 EPISODES = ["E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "E09", "E10", "E11", "E12", "E13", "E14", "E15", "E16", "E17", "E18", "E19", "E20", "E21", "E22", "E23", "E24", "E25", "E26", "E27", "E28", "E29", "E30", "E31", "E32", "E33", "E34", "E35", "E36", "E37", "E38", "E39", "E40"]
 QUALITIES = ["360p", "480p", "720p", "1080p", "1440p", "2160p"]
-YEARS = [str(y) for y in range(1991, datetime.date.today().year + 1)]
 
 
                            # Don't Remove Credit @VJ_Bots
@@ -177,7 +175,6 @@ YEARS = [str(y) for y in range(1991, datetime.date.today().year + 1)]
 STREAM_MODE = environ.get('STREAM_MODE', 'False').strip().lower() in ('true', '1', 'yes', 'on', 'y') # Set True or False
 
 # If Stream Mode Is True Then Fill All Required Variable, If False Then Don't Fill.
-MULTI_CLIENT = False
 SLEEP_THRESHOLD = int(environ.get('SLEEP_THRESHOLD', '60'))
 PING_INTERVAL = int(environ.get("PING_INTERVAL", "1200"))  # 20 minutes
 if 'DYNO' in environ:

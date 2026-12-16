@@ -7,7 +7,7 @@ Each page is shown as a photo caption, so keep it under 1024 characters.
 
 import re
 
-from info import (ADMINS, CLONE_MODE, RENAME_MODE, STREAM_MODE, AUTO_APPROVE_MODE,
+from info import (CLONE_MODE, RENAME_MODE, STREAM_MODE, AUTO_APPROVE_MODE,
                   PREMIUM_MODE, REFERRAL_MODE, PUBLIC_FILE_STORE)
 
 PER_PAGE = 8

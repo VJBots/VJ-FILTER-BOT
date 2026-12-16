@@ -2,18 +2,17 @@
 # Subscribe YouTube Channel For Amazing Bot @Tech_VJ
 # Ask Doubt on telegram @KingVJ01
 
-import logging, asyncio, os, re, random, pytz, aiohttp, requests, string
+import logging, asyncio, os, re, random, aiohttp, string
 from info import *
 from pyrogram.types import Message, InlineKeyboardButton, InlineKeyboardMarkup
 from pyrogram import enums
 from pyrogram.errors import *
 from typing import Union
 from Script import script
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import List
 from database.users_chats_db import db
 from fsub import missing
-from bs4 import BeautifulSoup
 from shortzy import Shortzy
 
 logger = logging.getLogger(__name__)
@@ -611,63 +610,6 @@ async def send_all(bot, userid, files, ident, chat_id, user_name, query):
     except Exception as e:
         await query.answer('Hᴇʏ, Sᴛᴀʀᴛ Bᴏᴛ Fɪʀsᴛ Aɴᴅ Cʟɪᴄᴋ Sᴇɴᴅ Aʟʟ', show_alert=True)
         
-async def get_cap(settings, remaining_seconds, files, query, total_results, search):
-    if settings["tmdb"]:
-        TMDB_CAP = temp.TMDB_CAP.get(query.from_user.id)
-        if TMDB_CAP:
-            cap = TMDB_CAP
-            cap+="<b>\n\n<u>🍿 Your Movie Files 👇</u></b>\n\n"
-            for file in files:
-                cap += f"<b>📁 <a href='https://telegram.me/{temp.U_NAME}?start=files_{file['file_id']}'>[{get_size(file['file_size'])}] {' '.join(filter(lambda x: not x.startswith('[') and not x.startswith('@') and not x.startswith('www.'), file['file_name'].split()))}\n\n</a></b>"
-        else:
-            tmdb = await get_poster(search, file=(files[0])["file_name"]) if settings["tmdb"] else None
-            if tmdb:
-                TEMPLATE = script.TMDB_TEMPLATE_TXT
-                cap = TEMPLATE.format(
-                    qurey=search,
-                    title=tmdb['title'],
-                    votes=tmdb['votes'],
-                    aka=tmdb["aka"],
-                    seasons=tmdb["seasons"],
-                    box_office=tmdb['box_office'],
-                    localized_title=tmdb['localized_title'],
-                    kind=tmdb['kind'],
-                    tmdb_id=tmdb["tmdb_id"],
-                    cast=tmdb["cast"],
-                    runtime=tmdb["runtime"],
-                    countries=tmdb["countries"],
-                    certificates=tmdb["certificates"],
-                    languages=tmdb["languages"],
-                    director=tmdb["director"],
-                    writer=tmdb["writer"],
-                    producer=tmdb["producer"],
-                    composer=tmdb["composer"],
-                    cinematographer=tmdb["cinematographer"],
-                    music_team=tmdb["music_team"],
-                    distributors=tmdb["distributors"],
-                    release_date=tmdb['release_date'],
-                    year=tmdb['year'],
-                    genres=tmdb['genres'],
-                    poster=tmdb['poster'],
-                    plot=tmdb['plot'],
-                    rating=tmdb['rating'],
-                    url=tmdb['url'],
-                    **locals()
-                )
-                cap+="<b>\n\n<u>🍿 Your Movie Files 👇</u></b>\n\n"
-                for file in files:
-                    cap += f"<b>📁 <a href='https://telegram.me/{temp.U_NAME}?start=files_{file['file_id']}'>[{get_size(file['file_size'])}] {' '.join(filter(lambda x: not x.startswith('[') and not x.startswith('@') and not x.startswith('www.'), file['file_name'].split()))}\n\n</a></b>"
-            else:
-                cap = f"<b>Tʜᴇ Rᴇꜱᴜʟᴛꜱ Fᴏʀ ☞ {search}\n\nRᴇǫᴜᴇsᴛᴇᴅ Bʏ ☞ {query.from_user.mention}\n\nʀᴇsᴜʟᴛ sʜᴏᴡ ɪɴ ☞ {remaining_seconds} sᴇᴄᴏɴᴅs\n\nᴘᴏᴡᴇʀᴇᴅ ʙʏ ☞ : {query.message.chat.title}\n\n⚠️ ᴀꜰᴛᴇʀ 5 ᴍɪɴᴜᴛᴇꜱ ᴛʜɪꜱ ᴍᴇꜱꜱᴀɢᴇ ᴡɪʟʟ ʙᴇ ᴀᴜᴛᴏᴍᴀᴛɪᴄᴀʟʟʏ ᴅᴇʟᴇᴛᴇᴅ 🗑️\n\n</b>"
-                cap+="<b><u>🍿 Your Movie Files 👇</u></b>\n\n"
-                for file in files:
-                    cap += f"<b>📁 <a href='https://telegram.me/{temp.U_NAME}?start=files_{file['file_id']}'>[{get_size(file['file_size'])}] {' '.join(filter(lambda x: not x.startswith('[') and not x.startswith('@') and not x.startswith('www.'), file['file_name'].split()))}\n\n</a></b>"
-    else:
-        cap = f"<b>Tʜᴇ Rᴇꜱᴜʟᴛꜱ Fᴏʀ ☞ {search}\n\nRᴇǫᴜᴇsᴛᴇᴅ Bʏ ☞ {query.from_user.mention}\n\nʀᴇsᴜʟᴛ sʜᴏᴡ ɪɴ ☞ {remaining_seconds} sᴇᴄᴏɴᴅs\n\nᴘᴏᴡᴇʀᴇᴅ ʙʏ ☞ : {query.message.chat.title} \n\n⚠️ ᴀꜰᴛᴇʀ 5 ᴍɪɴᴜᴛᴇꜱ ᴛʜɪꜱ ᴍᴇꜱꜱᴀɢᴇ ᴡɪʟʟ ʙᴇ ᴀᴜᴛᴏᴍᴀᴛɪᴄᴀʟʟʏ ᴅᴇʟᴇᴛᴇᴅ 🗑️\n\n</b>"
-        cap+="<b><u>🍿 Your Movie Files 👇</u></b>\n\n"
-        for file in files:
-            cap += f"<b>📁 <a href='https://telegram.me/{temp.U_NAME}?start=files_{file['file_id']}'>[{get_size(file['file_size'])}] {' '.join(filter(lambda x: not x.startswith('[') and not x.startswith('@') and not x.startswith('www.'), file['file_name'].split()))}\n\n</a></b>"
-    return cap
 
 
 async def get_seconds(time_string):
