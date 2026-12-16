@@ -1,5 +1,5 @@
 <p align="center"><img src="https://i.ibb.co/dJ0gpJf1/photo-2025-06-16-12-07-05-7516517596376596504.jpg" alt="Tech VJ logo" width="300"></p>
-<h1 align="center"><b>VJ FILTER BOT</b></h1>
+<h1 align="center">VJ FILTER BOT</h1>
 <p align="center">Welcome To VJ Filter Bot</p>
 <p align="center">A Telegram bot that indexes your channel files and sends them when users search by name.</p>
 
@@ -134,7 +134,7 @@ VERIFY_TIME = "10hour"   # 30min, 10hour, 1day ...
 
 ## 🙏 Credits
 
-<b>Based on [VJ-Filter-Bot](https://github.com/VJBots/VJ-Filter-Bot) by [Tech VJ](https://youtube.com/@Tech_VJ), built on [EvaMaria](https://t.me/TeamEvamaria). Uses [Kurigram](https://github.com/kurigram-org/kurigram).</b>
+**Based on** **[VJ-Filter-Bot](https://github.com/VJBots/VJ-Filter-Bot)** **by** **[Tech VJ](https://youtube.com/@Tech_VJ),** **built on** **[EvaMaria](https://t.me/TeamEvamaria).** **Uses** **[Kurigram](https://github.com/kurigram-org/kurigram).**
 
 ## 📄 License
 
