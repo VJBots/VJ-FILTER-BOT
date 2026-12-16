@@ -208,6 +208,9 @@ h1{margin:0;font-size:clamp(1.2rem,2.2vw + .7rem,1.75rem);line-height:1.25;lette
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
   .disc{animation:none}
 }
+.tip{display:grid;gap:4px;margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;background:var(--surface);font-size:14px}
+.tip strong{font-size:15px}
+.tip a{color:var(--accent);font-weight:700;padding:6px 0}
 </style>
 </head>
 <body>
@@ -285,6 +288,14 @@ h1{margin:0;font-size:clamp(1.2rem,2.2vw + .7rem,1.75rem);line-height:1.25;lette
         <span id="warn-text">Download it or open it in a player app such as VLC.</span>
         <div><button class="btn" type="button" id="retry" hidden>Try again</button></div>
       </div>
+
+      {% if kind == "video" %}
+      <div class="tip">
+        <strong>Want to change audio or subtitles?</strong>
+        <span>Download VLC player and play this video in VLC. There you can switch the audio language and turn subtitles on or change them.</span>
+        <a href="https://www.videolan.org/vlc/" target="_blank" rel="noopener">Download VLC player</a>
+      </div>
+      {% endif %}
 
       <div class="actions">
         <a class="btn main" id="download" href="{{ download }}" download>
