@@ -2,15 +2,14 @@
 # Subscribe YouTube Channel For Amazing Bot @Tech_VJ
 # Ask Doubt on telegram @KingVJ01
 
-import logging, asyncio, os, re, random, pytz, aiohttp, requests, string, json, http.client
+import logging, asyncio, os, re, random, pytz, aiohttp, requests, string
 from info import *
-from imdb import Cinemagoer 
 from pyrogram.types import Message, InlineKeyboardButton, InlineKeyboardMarkup
 from pyrogram import enums
 from pyrogram.errors import *
 from typing import Union
 from Script import script
-from datetime import datetime, date
+from datetime import date, datetime, timedelta
 from typing import List
 from database.users_chats_db import db
 from database.join_reqs import JoinReqs
@@ -22,11 +21,9 @@ logger.setLevel(logging.INFO)
 join_db = JoinReqs
 BTN_URL_REGEX = re.compile(r"(\[([^\[]+?)\]\((buttonurl|buttonalert):(?:/{0,2})(.+?)(:same)?\))")
 
-imdb = Cinemagoer() 
 TOKENS = {}
 VERIFIED = {}
 BANNED = {}
-SECOND_SHORTENER = {}
 SMART_OPEN = '“'
 SMART_CLOSE = '”'
 START_CHAR = ('\'', '"', SMART_OPEN)
@@ -45,7 +42,7 @@ class temp(object):
     GETALL = {}
     SHORT = {}
     SETTINGS = {}
-    IMDB_CAP = {}
+    TMDB_CAP = {}
 
 
 async def pub_is_subscribed(bot, query, channel):
@@ -93,84 +90,144 @@ async def is_subscribed(bot, query):
                 return True
         return False
 
+TMDB_API = "https://api.themoviedb.org/3"
+TMDB_IMG = "https://image.tmdb.org/t/p/"
+
+
+class TMDBResult(dict):
+    """A search hit. Works like a dict (title, year) and exposes .movieID for callbacks."""
+
+    @property
+    def movieID(self):
+        return self["id"]
+
+
+async def tmdb_get(path, **params):
+    """GET a TMDB v3 endpoint. Accepts either a v3 API key or a v4 read-access token."""
+    if not TMDB_API_KEY:
+        logger.error("TMDB_API_KEY is not set, so TMDB lookups are disabled")
+        return None
+    headers = {}
+    if TMDB_API_KEY.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {TMDB_API_KEY}"
+    else:
+        params["api_key"] = TMDB_API_KEY
+    params.setdefault("language", "en-US")
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+            async with session.get(f"{TMDB_API}{path}", params=params, headers=headers) as resp:
+                if resp.status != 200:
+                    logger.error(f"TMDB {path} returned HTTP {resp.status}")
+                    return None
+                return await resp.json()
+    except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+        logger.error(f"TMDB request failed: {e}")
+        return None
+
+
+def _tmdb_year(item):
+    return (item.get("release_date") or item.get("first_air_date") or "")[:4]
+
+
+def _crew(d, *, jobs=(), departments=(), limit=3):
+    names = []
+    for person in (d.get("credits") or {}).get("crew", []):
+        if person.get("job") in jobs or person.get("department") in departments:
+            if person["name"] not in names:
+                names.append(person["name"])
+    return names[:limit]
+
+
 async def get_poster(query, bulk=False, id=False, file=None):
     if not id:
         query = (query.strip()).lower()
         title = query
-        year = re.findall(r'[1-2]\d{3}$', query, re.IGNORECASE)
+        year = re.findall(r'[1-2]\d{3}$', query)
         if year:
-            year = list_to_str(year[:1])
+            year = year[0]
             title = (query.replace(year, "")).strip()
         elif file is not None:
-            year = re.findall(r'[1-2]\d{3}', file, re.IGNORECASE)
-            if year:
-                year = list_to_str(year[:1]) 
+            year = re.findall(r'[1-2]\d{3}', file)
+            year = year[0] if year else None
         else:
             year = None
-        movieid = imdb.search_movie(title.lower(), results=10)
-        if not movieid:
+        data = await tmdb_get("/search/multi", query=title, include_adult="false")
+        results = [r for r in (data or {}).get("results", []) if r.get("media_type") in ("movie", "tv")]
+        if not results:
             return None
-        if year:
-            filtered=list(filter(lambda k: str(k.get('year')) == str(year), movieid))
-            if not filtered:
-                filtered = movieid
-        else:
-            filtered = movieid
-        movieid=list(filter(lambda k: k.get('kind') in ['movie', 'tv series'], filtered))
-        if not movieid:
-            movieid = filtered
+        filtered = [r for r in results if _tmdb_year(r) == str(year)] if year else results
+        filtered = filtered or results
         if bulk:
-            return movieid
-        movieid = movieid[0].movieID
+            return [
+                TMDBResult(
+                    id=f"{r['media_type']}-{r['id']}",
+                    title=r.get("title") or r.get("name"),
+                    year=_tmdb_year(r) or "N/A",
+                )
+                for r in filtered[:10]
+            ]
+        media_type, tmdb_id = filtered[0]["media_type"], filtered[0]["id"]
     else:
-        movieid = query
-    movie = imdb.get_movie(movieid)
-    if not movie:
+        media_type, _, tmdb_id = str(query).rpartition("-")
+        media_type = media_type if media_type in ("movie", "tv") else "movie"
+
+    extra = "credits,alternative_titles,external_ids," + ("release_dates" if media_type == "movie" else "content_ratings")
+    d = await tmdb_get(f"/{media_type}/{tmdb_id}", append_to_response=extra)
+    if not d:
         return None
-    if movie.get("original air date"):
-        date = movie["original air date"]
-    elif movie.get("year"):
-        date = movie.get("year")
+
+    date = d.get("release_date") or d.get("first_air_date") or "N/A"
+    year = int(date[:4]) if date[:4].isdigit() else None
+
+    alt = d.get("alternative_titles") or {}
+    akas = list(dict.fromkeys(a["title"] for a in (alt.get("titles") or alt.get("results") or []) if a.get("title")))[:5]
+
+    certificate = []
+    if media_type == "movie":
+        for country in (d.get("release_dates") or {}).get("results", []):
+            if country.get("iso_3166_1") == "US":
+                certificate = [r["certification"] for r in country["release_dates"] if r.get("certification")][:1]
     else:
-        date = "N/A"
-    plot = ""
-    if not LONG_IMDB_DESCRIPTION:
-        plot = movie.get('plot')
-        if plot and len(plot) > 0:
-            plot = plot[0]
-    else:
-        plot = movie.get('plot outline')
-    if plot and len(plot) > 800:
-        plot = plot[0:800] + "..."
+        for country in (d.get("content_ratings") or {}).get("results", []):
+            if country.get("iso_3166_1") == "US" and country.get("rating"):
+                certificate = [country["rating"]]
+
+    runtime = d.get("runtime") or next(iter(d.get("episode_run_time") or []), None)
+    plot = d.get("overview") or ""
+    limit = 800 if LONG_TMDB_DESCRIPTION else 300
+    if len(plot) > limit:
+        plot = plot[:limit] + "..."
+    revenue = d.get("revenue") or 0
+    director = _crew(d, jobs=("Director",)) or [c["name"] for c in d.get("created_by", [])]
 
     return {
-        'title': movie.get('title'),
-        'votes': movie.get('votes'),
-        "aka": list_to_str(movie.get("akas")),
-        "seasons": movie.get("number of seasons"),
-        "box_office": movie.get('box office'),
-        'localized_title': movie.get('localized title'),
-        'kind': movie.get("kind"),
-        "imdb_id": f"tt{movie.get('imdbID')}",
-        "cast": list_to_str(movie.get("cast")),
-        "runtime": list_to_str(movie.get("runtimes")),
-        "countries": list_to_str(movie.get("countries")),
-        "certificates": list_to_str(movie.get("certificates")),
-        "languages": list_to_str(movie.get("languages")),
-        "director": list_to_str(movie.get("director")),
-        "writer":list_to_str(movie.get("writer")),
-        "producer":list_to_str(movie.get("producer")),
-        "composer":list_to_str(movie.get("composer")) ,
-        "cinematographer":list_to_str(movie.get("cinematographer")),
-        "music_team": list_to_str(movie.get("music department")),
-        "distributors": list_to_str(movie.get("distributors")),
+        'title': d.get("title") or d.get("name"),
+        'votes': d.get("vote_count"),
+        "aka": list_to_str(akas),
+        "seasons": d.get("number_of_seasons"),
+        "box_office": f"${revenue:,}" if revenue else None,
+        'localized_title': d.get("original_title") or d.get("original_name"),
+        'kind': "movie" if media_type == "movie" else "tv series",
+        "tmdb_id": d.get("id"),
+        "cast": list_to_str([c["name"] for c in (d.get("credits") or {}).get("cast", [])[:5]]),
+        "runtime": list_to_str([str(runtime)] if runtime else []),
+        "countries": list_to_str([c["name"] for c in d.get("production_countries", [])] or d.get("origin_country")),
+        "certificates": list_to_str(certificate),
+        "languages": list_to_str([l["english_name"] for l in d.get("spoken_languages", [])]),
+        "director": list_to_str(director),
+        "writer": list_to_str(_crew(d, departments=("Writing",))),
+        "producer": list_to_str(_crew(d, jobs=("Producer",))),
+        "composer": list_to_str(_crew(d, jobs=("Original Music Composer", "Composer"))),
+        "cinematographer": list_to_str(_crew(d, jobs=("Director of Photography",))),
+        "music_team": list_to_str(_crew(d, departments=("Sound",))),
+        "distributors": list_to_str([c["name"] for c in d.get("production_companies", [])][:3]),
         'release_date': date,
-        'year': movie.get('year'),
-        'genres': list_to_str(movie.get("genres")),
-        'poster': movie.get('full-size cover url'),
+        'year': year,
+        'genres': list_to_str([g["name"] for g in d.get("genres", [])]),
+        'poster': f"{TMDB_IMG}w500{d['poster_path']}" if d.get("poster_path") else None,
         'plot': plot,
-        'rating': str(movie.get("rating")),
-        'url':f'https://www.imdb.com/title/tt{movieid}'
+        'rating': f"{d['vote_average']:.1f}" if d.get("vote_count") else "N/A",
+        'url': f"https://www.themoviedb.org/{media_type}/{d['id']}",
     }
 
 async def broadcast_messages(user_id, message):
@@ -178,7 +235,7 @@ async def broadcast_messages(user_id, message):
         await message.copy(chat_id=user_id)
         return True, "Success"
     except FloodWait as e:
-        await asyncio.sleep(e.x)
+        await asyncio.sleep(e.value)
         return await broadcast_messages(user_id, message)
     except InputUserDeactivated:
         await db.delete_user(int(user_id))
@@ -204,33 +261,25 @@ async def broadcast_messages_group(chat_id, message):
             pass
         return True, "Success"
     except FloodWait as e:
-        await asyncio.sleep(e.x)
+        await asyncio.sleep(e.value)
         return await broadcast_messages_group(chat_id, message)
     except Exception as e:
         return False, "Error"
     
-async def search_gagala(text):
-    usr_agent = {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
-        'Chrome/61.0.3163.100 Safari/537.36'
-        }
-    text = text.replace(" ", '+')
-    url = f'https://www.google.com/search?q={text}'
-    response = requests.get(url, headers=usr_agent)
-    response.raise_for_status()
-    soup = BeautifulSoup(response.text, 'html.parser')
-    titles = soup.find_all( 'h3' )
-    return [title.getText() for title in titles]
 
 async def get_settings(group_id):
     settings = await db.get_settings(group_id)
     return settings
     
 async def save_group_settings(group_id, key, value):
-    current = await get_settings(group_id)
-    current.update({key: value})
-    await db.update_settings(group_id, current)
+    await db.update_setting(group_id, key, value)
     
+def readable_time(seconds):
+    """90000 -> '1d 1h' """
+    seconds = max(int(seconds), 0)
+    parts = [(seconds // 86400, 'd'), (seconds % 86400 // 3600, 'h'), (seconds % 3600 // 60, 'm')]
+    return ' '.join(f'{n}{unit}' for n, unit in parts if n) or 'less than 1m'
+
 def get_size(size):
     units = ["Bytes", "KB", "MB", "GB", "TB", "PB", "EB"]
     size = float(size)
@@ -240,9 +289,6 @@ def get_size(size):
         size /= 1024.0
     return "%.2f %s" % (size, units[i])
 
-def split_list(l, n):
-    for i in range(0, len(l), n):
-        yield l[i:i + n]  
 
 def get_file_id(msg: Message):
     if msg.media:
@@ -293,31 +339,10 @@ def extract_user(message: Message) -> Union[int, str]:
 def list_to_str(k):
     if not k:
         return "N/A"
-    elif len(k) == 1:
-        return str(k[0])
-    elif MAX_LIST_ELM:
+    if MAX_LIST_ELM:
         k = k[:int(MAX_LIST_ELM)]
-        return ' '.join(f'{elem}, ' for elem in k)
-    else:
-        return ' '.join(f'{elem}, ' for elem in k)
+    return ", ".join(str(elem) for elem in k)
 
-def last_online(from_user):
-    time = ""
-    if from_user.is_bot:
-        time += "🤖 Bot :("
-    elif from_user.status == enums.UserStatus.RECENTLY:
-        time += "Recently"
-    elif from_user.status == enums.UserStatus.LAST_WEEK:
-        time += "Within the last week"
-    elif from_user.status == enums.UserStatus.LAST_MONTH:
-        time += "Within the last month"
-    elif from_user.status == enums.UserStatus.LONG_AGO:
-        time += "A long time ago :("
-    elif from_user.status == enums.UserStatus.ONLINE:
-        time += "Currently Online"
-    elif from_user.status == enums.UserStatus.OFFLINE:
-        time += from_user.last_online_date.strftime("%a, %d %b %Y, %H:%M:%S")
-    return time
 
 def split_quotes(text: str) -> List:
     if not any(text.startswith(char) for char in START_CHAR):
@@ -477,7 +502,6 @@ def humanbytes(size):
     return str(round(size, 2)) + " " + Dic_powerN[n] + 'B'
 
 
-
 async def get_clone_shortlink(link, url, api):
     shortzy = Shortzy(api_key=api, base_site=url)
     link = await shortzy.convert(link)
@@ -485,10 +509,9 @@ async def get_clone_shortlink(link, url, api):
                            
 async def get_shortlink(chat_id, link):
     settings = await get_settings(chat_id) #fetching settings for group
-    if 'shortlink' in settings.keys():
-        URL = settings['shortlink']
-        API = settings['shortlink_api']
-    else:
+    URL = settings.get('shortlink')
+    API = settings.get('shortlink_api')
+    if not URL or not API:  # group has none (or only half) set: use the bot's own
         URL = SHORTLINK_URL
         API = SHORTLINK_API
     if URL.startswith("shorturllink") or URL.startswith("terabox.in") or URL.startswith("urlshorten.in"):
@@ -515,7 +538,7 @@ async def get_shortlink(chat_id, link):
     
 async def get_tutorial(chat_id):
     settings = await get_settings(chat_id) #fetching settings for group
-    return settings['tutorial']
+    return settings.get('tutorial')
         
 async def get_verify_shorted_link(link, url, api):
     API = api
@@ -564,11 +587,7 @@ async def get_token(bot, userid, link):
     TOKENS[user.id] = {token: False}
     link = f"{link}verify-{user.id}-{token}"
     shortened_verify_url = await get_verify_shorted_link(link, VERIFY_SHORTLINK_URL, VERIFY_SHORTLINK_API)
-    if VERIFY_SECOND_SHORTNER == True:
-        snd_link = await get_verify_shorted_link(shortened_verify_url, VERIFY_SND_SHORTLINK_URL, VERIFY_SND_SHORTLINK_API)
-        return str(snd_link)
-    else:
-        return str(shortened_verify_url)
+    return str(shortened_verify_url)
 
 async def verify_user(bot, userid, token):
     user = await bot.get_users(userid)
@@ -576,42 +595,26 @@ async def verify_user(bot, userid, token):
         await db.add_user(user.id, user.first_name)
         await bot.send_message(LOG_CHANNEL, script.LOG_TEXT_P.format(user.id, user.mention))
     TOKENS[user.id] = {token: True}
-    tz = pytz.timezone('Asia/Kolkata')
-    today = date.today()
-    VERIFIED[user.id] = str(today)
+    await db.set_verified(user.id, datetime.now() + timedelta(seconds=VERIFY_TIME))  # saved, so restarts keep it
 
 async def check_verification(bot, userid):
     user = await bot.get_users(userid)
     if not await db.is_user_exist(user.id):
         await db.add_user(user.id, user.first_name)
         await bot.send_message(LOG_CHANNEL, script.LOG_TEXT_P.format(user.id, user.mention))
-    tz = pytz.timezone('Asia/Kolkata')
-    today = date.today()
-    if user.id in VERIFIED.keys():
-        EXP = VERIFIED[user.id]
-        years, month, day = EXP.split('-')
-        comp = date(int(years), int(month), int(day))
-        if comp<today:
-            return False
-        else:
-            return True
-    else:
-        return False  
-    
+    until = await db.get_verified(user.id)
+    return bool(until) and datetime.now() < until
+
 async def send_all(bot, userid, files, ident, chat_id, user_name, query):
     settings = await get_settings(chat_id)
-    if 'is_shortlink' in settings.keys():
-        ENABLE_SHORTLINK = settings['is_shortlink']
-    else:
-        await save_group_settings(message.chat.id, 'is_shortlink', False)
-        ENABLE_SHORTLINK = False
+    ENABLE_SHORTLINK = bool(settings.get('is_shortlink', False))
     try:
         if ENABLE_SHORTLINK:
             for file in files:
                 title = file["file_name"]
                 size = get_size(file["file_size"])
                 if not await db.has_premium_access(userid) and SHORTLINK_MODE == True:
-                    await bot.send_message(chat_id=userid, text=f"<b>Hᴇʏ ᴛʜᴇʀᴇ {user_name} 👋🏽 \n\n✅ Sᴇᴄᴜʀᴇ ʟɪɴᴋ ᴛᴏ ʏᴏᴜʀ ғɪʟᴇ ʜᴀs sᴜᴄᴄᴇssғᴜʟʟʏ ʙᴇᴇɴ ɢᴇɴᴇʀᴀᴛᴇᴅ ᴘʟᴇᴀsᴇ ᴄʟɪᴄᴋ ᴅᴏᴡɴʟᴏᴀᴅ ʙᴜᴛᴛᴏɴ\n\n🗃️ Fɪʟᴇ Nᴀᴍᴇ : {title}\n🔖 Fɪʟᴇ Sɪᴢᴇ : {size}</b>", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📤 Dᴏᴡɴʟᴏᴀᴅ 📥", url=await get_shortlink(chat_id, f"https://telegram.me/{temp.U_NAME}?start=files_{file['file_id']}"))]]))
+                    await bot.send_message(chat_id=userid, text=f"<b>Hᴇʏ ᴛʜᴇʀᴇ {user_name} 👋🏽 \n\n✅ Sᴇᴄᴜʀᴇ ʟɪɴᴋ ᴛᴏ ʏᴏᴜʀ ғɪʟᴇ ʜᴀs sᴜᴄᴄᴇssғᴜʟʟʏ ʙᴇᴇɴ ɢᴇɴᴇʀᴀᴛᴇᴅ ᴘʟᴇᴀsᴇ ᴄʟɪᴄᴋ ᴅᴏᴡɴʟᴏᴀᴅ ʙᴜᴛᴛᴏɴ\n\n🗃️ Fɪʟᴇ Nᴀᴍᴇ : {title}\n🔖 Fɪʟᴇ Sɪᴢᴇ : {size}</b>", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📤 Download 📥", url=await get_shortlink(chat_id, f"https://telegram.me/{temp.U_NAME}?start=files_{file['file_id']}"))]]))
         else:
             for file in files:
                 f_caption = file["caption"]
@@ -636,10 +639,10 @@ async def send_all(bot, userid, files, ident, chat_id, user_name, query):
                     protect_content=True if ident == "filep" else False,
                     reply_markup=InlineKeyboardMarkup(
                         [[
-                            InlineKeyboardButton('Sᴜᴘᴘᴏʀᴛ Gʀᴏᴜᴘ', url=GRP_LNK),
-                            InlineKeyboardButton('Uᴘᴅᴀᴛᴇs Cʜᴀɴɴᴇʟ', url=CHNL_LNK)
+                            InlineKeyboardButton('Support Group', url=GRP_LNK),
+                            InlineKeyboardButton('Updates Channel', url=CHNL_LNK)
                         ],[
-                            InlineKeyboardButton("Bᴏᴛ Oᴡɴᴇʀ", url=OWNER_LNK)
+                            InlineKeyboardButton("Bot Owner", url=OWNER_LNK)
                         ]]
                     )
                 )
@@ -651,46 +654,46 @@ async def send_all(bot, userid, files, ident, chat_id, user_name, query):
         await query.answer('Hᴇʏ, Sᴛᴀʀᴛ Bᴏᴛ Fɪʀsᴛ Aɴᴅ Cʟɪᴄᴋ Sᴇɴᴅ Aʟʟ', show_alert=True)
         
 async def get_cap(settings, remaining_seconds, files, query, total_results, search):
-    if settings["imdb"]:
-        IMDB_CAP = temp.IMDB_CAP.get(query.from_user.id)
-        if IMDB_CAP:
-            cap = IMDB_CAP
+    if settings["tmdb"]:
+        TMDB_CAP = temp.TMDB_CAP.get(query.from_user.id)
+        if TMDB_CAP:
+            cap = TMDB_CAP
             cap+="<b>\n\n<u>🍿 Your Movie Files 👇</u></b>\n\n"
             for file in files:
                 cap += f"<b>📁 <a href='https://telegram.me/{temp.U_NAME}?start=files_{file['file_id']}'>[{get_size(file['file_size'])}] {' '.join(filter(lambda x: not x.startswith('[') and not x.startswith('@') and not x.startswith('www.'), file['file_name'].split()))}\n\n</a></b>"
         else:
-            imdb = await get_poster(search, file=(files[0])["file_name"]) if settings["imdb"] else None
-            if imdb:
-                TEMPLATE = script.IMDB_TEMPLATE_TXT
+            tmdb = await get_poster(search, file=(files[0])["file_name"]) if settings["tmdb"] else None
+            if tmdb:
+                TEMPLATE = script.TMDB_TEMPLATE_TXT
                 cap = TEMPLATE.format(
                     qurey=search,
-                    title=imdb['title'],
-                    votes=imdb['votes'],
-                    aka=imdb["aka"],
-                    seasons=imdb["seasons"],
-                    box_office=imdb['box_office'],
-                    localized_title=imdb['localized_title'],
-                    kind=imdb['kind'],
-                    imdb_id=imdb["imdb_id"],
-                    cast=imdb["cast"],
-                    runtime=imdb["runtime"],
-                    countries=imdb["countries"],
-                    certificates=imdb["certificates"],
-                    languages=imdb["languages"],
-                    director=imdb["director"],
-                    writer=imdb["writer"],
-                    producer=imdb["producer"],
-                    composer=imdb["composer"],
-                    cinematographer=imdb["cinematographer"],
-                    music_team=imdb["music_team"],
-                    distributors=imdb["distributors"],
-                    release_date=imdb['release_date'],
-                    year=imdb['year'],
-                    genres=imdb['genres'],
-                    poster=imdb['poster'],
-                    plot=imdb['plot'],
-                    rating=imdb['rating'],
-                    url=imdb['url'],
+                    title=tmdb['title'],
+                    votes=tmdb['votes'],
+                    aka=tmdb["aka"],
+                    seasons=tmdb["seasons"],
+                    box_office=tmdb['box_office'],
+                    localized_title=tmdb['localized_title'],
+                    kind=tmdb['kind'],
+                    tmdb_id=tmdb["tmdb_id"],
+                    cast=tmdb["cast"],
+                    runtime=tmdb["runtime"],
+                    countries=tmdb["countries"],
+                    certificates=tmdb["certificates"],
+                    languages=tmdb["languages"],
+                    director=tmdb["director"],
+                    writer=tmdb["writer"],
+                    producer=tmdb["producer"],
+                    composer=tmdb["composer"],
+                    cinematographer=tmdb["cinematographer"],
+                    music_team=tmdb["music_team"],
+                    distributors=tmdb["distributors"],
+                    release_date=tmdb['release_date'],
+                    year=tmdb['year'],
+                    genres=tmdb['genres'],
+                    poster=tmdb['poster'],
+                    plot=tmdb['plot'],
+                    rating=tmdb['rating'],
+                    url=tmdb['url'],
                     **locals()
                 )
                 cap+="<b>\n\n<u>🍿 Your Movie Files 👇</u></b>\n\n"
