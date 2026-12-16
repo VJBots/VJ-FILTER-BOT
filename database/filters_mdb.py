@@ -2,117 +2,60 @@
 # Subscribe YouTube Channel For Amazing Bot @Tech_VJ
 # Ask Doubt on telegram @KingVJ01
 
-import pymongo
-from info import OTHER_DB_URI, DATABASE_NAME
-from pyrogram import enums
 import logging
-logger = logging.getLogger(__name__)
-logger.setLevel(logging.ERROR)
 
-myclient = pymongo.MongoClient(OTHER_DB_URI)
-mydb = myclient[DATABASE_NAME]
+from pyrogram import enums
+
+from database._mongo import (run, upsert_filter, lookup_filter, filter_names,
+                             remove_filter, clear_filters, count_filters_in)
+from database.multi_db import MultiDatabase
+from info import DATABASE_NAME
+
+logger = logging.getLogger(__name__)
+
+mydb = MultiDatabase(DATABASE_NAME)
+
 
 async def add_filter(grp_id, text, reply_text, btn, file, alert):
-    mycol = mydb[str(grp_id)]
-    # mycol.create_index([('text', 'text')])
-
-    data = {
-        'text':str(text),
-        'reply':str(reply_text),
-        'btn':str(btn),
-        'file':str(file),
-        'alert':str(alert)
-    }
-
     try:
-        mycol.update_one({'text': str(text)},  {"$set": data}, upsert=True)
-    except:
-        logger.exception('Some error occured!', exc_info=True)
-             
-     
+        await run(upsert_filter, mydb, grp_id, text, reply_text, btn, file, alert)
+    except Exception:
+        logger.exception("Could not save the filter")
+
+
 async def find_filter(group_id, name):
-    mycol = mydb[str(group_id)]
-    
-    query = mycol.find( {"text":name})
-    # query = mycol.find( { "$text": {"$search": name}})
     try:
-        for file in query:
-            reply_text = file['reply']
-            btn = file['btn']
-            fileid = file['file']
-            try:
-                alert = file['alert']
-            except:
-                alert = None
-        return reply_text, btn, alert, fileid
-    except:
+        return await run(lookup_filter, mydb, group_id, name)
+    except Exception:
+        logger.exception("Could not read the filter")
         return None, None, None, None
 
 
 async def get_filters(group_id):
-    mycol = mydb[str(group_id)]
-
-    texts = []
-    query = mycol.find()
     try:
-        for file in query:
-            text = file['text']
-            texts.append(text)
-    except:
-        pass
-    return texts
+        return await run(filter_names, mydb, group_id)
+    except Exception:
+        logger.exception("Could not list the filters")
+        return []
 
 
 async def delete_filter(message, text, group_id):
-    mycol = mydb[str(group_id)]
-    
-    myquery = {'text':text }
-    query = mycol.count_documents(myquery)
-    if query == 1:
-        mycol.delete_one(myquery)
-        await message.reply_text(
-            f"'`{text}`'  deleted. I'll not respond to that filter anymore.",
-            quote=True,
-            parse_mode=enums.ParseMode.MARKDOWN
-        )
+    if await run(remove_filter, mydb, group_id, text):
+        await message.reply_text(f"'`{text}`'  deleted. I'll not respond to that filter anymore.",
+                                 quote=True, parse_mode=enums.ParseMode.MARKDOWN)
     else:
         await message.reply_text("Couldn't find that filter!", quote=True)
 
 
 async def del_all(message, group_id, title):
-    if str(group_id) not in mydb.list_collection_names():
-        await message.edit_text(f"Nothing to remove in {title}!")
-        return
-
-    mycol = mydb[str(group_id)]
     try:
-        mycol.drop()
-        await message.edit_text(f"All filters from {title} has been removed")
-    except:
-        await message.edit_text("Couldn't remove all filters from group!")
-        return
+        removed = await run(clear_filters, mydb, group_id)
+    except Exception:
+        logger.exception("Could not remove the filters")
+        return await message.edit_text("Couldn't remove all filters from group!")
+    await message.edit_text(f"All filters from {title} has been removed" if removed
+                            else f"Nothing to remove in {title}!")
 
 
 async def count_filters(group_id):
-    mycol = mydb[str(group_id)]
-
-    count = mycol.count()
-    return False if count == 0 else count
-
-
-async def filter_stats():
-    collections = mydb.list_collection_names()
-
-    if "CONNECTION" in collections:
-        collections.remove("CONNECTION")
-
-    totalcount = 0
-    for collection in collections:
-        mycol = mydb[collection]
-        count = mycol.count()
-        totalcount += count
-
-    totalcollections = len(collections)
-
-    return totalcollections, totalcount
-
+    return await run(count_filters_in, mydb, group_id)
