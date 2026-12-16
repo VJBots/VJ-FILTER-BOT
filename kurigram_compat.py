@@ -92,16 +92,25 @@ class BotClient(Client):
 
 
 # ---------------------------------------------------------------- buttons
-_SMALL = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ")
+# Every letter a-z becomes its small capital. Unicode has no small capital "x", so that one stays a plain
+# lowercase x (it looks the same size as the others). Capitals are lowercased first, because small caps
+# have no capital form: "Send All" -> "ꜱᴇɴᴅ ᴀʟʟ".
+_SMALL = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ")
 _PLAIN = str.maketrans("ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡʏᴢ", "abcdefghijklmnopqrstuvwyz")
 
 
 def _unfancy(text):
-    """Turn 𝐁𝐨𝐥𝐝 / 𝙼𝚘𝚗𝚘 / full-width letters into normal ones."""
-    return "".join(
-        unicodedata.normalize("NFKC", c) if "\U0001d400" <= c <= "\U0001d7ff" or "\uff21" <= c <= "\uff5a" else c
-        for c in text
-    )
+    """Turn every other 'font' back into normal letters: 𝐁𝐨𝐥𝐝, 𝘐𝘵𝘢𝘭𝘪𝘤, 𝙼𝚘𝚗𝚘, 𝖲𝖺𝗇𝗌, 𝕕𝕠𝕦𝕓𝕝𝕖, 𝔊𝔬𝔱𝔥𝔦𝔠,
+    ｆｕｌｌ-ｗｉｄｔｈ, Ⓒⓘⓡⓒⓛⓔⓓ, 🅂🅀🅄🄰🅁🄴🄳, ˢᵘᵖᵉʳˢᶜʳⁱᵖᵗ ... Only characters that normalise to plain ASCII letters or
+    digits are touched, so small caps, emoji and symbols are left alone."""
+    out = []
+    for c in text:
+        if c.isascii():
+            out.append(c)
+            continue
+        n = unicodedata.normalize("NFKC", c)
+        out.append(n if n.isascii() and n.isalnum() else c)
+    return "".join(out)
 
 
 def small_caps(text):
@@ -133,7 +142,10 @@ def _styled_write(self, *args, **kwargs):
     button = copy.copy(self)  # only what is sent changes, not the stored object
     if getattr(button, "style", None) in (None, getattr(enums.ButtonStyle, "DEFAULT", None)):
         button.style = button_style(button.text, button.callback_data)
-    button.text = small_caps(button.text)
+    data = button.callback_data
+    data = data.decode(errors="ignore") if isinstance(data, bytes) else (data or "")
+    if not data.startswith(("file#", "filep#")):  # file name buttons keep the name exactly as saved
+        button.text = small_caps(button.text)
     return _original_write(button, *args, **kwargs)
 
 
