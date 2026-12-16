@@ -24,13 +24,13 @@ from CloneTechVJ.cache import RESULTS, SPELLING, is_asking
 from CloneTechVJ.commands import bot_settings, home_keyboard
 from CloneTechVJ.help import CLONE_HELP_TXT
 from database.ia_filterdb import get_file_details, get_search_results
-from info import LANGUAGES, QUALITIES, SEASONS, EPISODES, MAX_B_TN
+from info import LANGUAGES, QUALITIES, SEASONS, EPISODES, BUTTONS_PER_PAGE
 from Script import script
 from utils import get_size, get_poster, get_settings, temp
 
 logger = logging.getLogger(__name__)
 
-PAGE = max(int(MAX_B_TN), 1)
+PAGE = max(int(BUTTONS_PER_PAGE), 1)
 SCAN_LIMIT = 300  # results checked when filtering by season or episode
 OPTIONS = {
     'language': LANGUAGES,
