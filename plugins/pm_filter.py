@@ -1,0 +1,1158 @@
+# Don't Remove Credit @VJ_Bots
+# Subscribe YouTube Channel For Amazing Bot @Tech_VJ
+# Ask Doubt on telegram @KingVJ01
+
+import logging, asyncio, re, ast, random, math, time, html
+from urllib.parse import quote_plus
+from kurigram_compat import NO_PREVIEW
+import pyrogram  # saved filter buttons are eval()-ed as "pyrogram.types..."
+from Script import script
+from bg import Capped, delete_later, cached_keywords, forget_keywords
+from plugins.connection import connection_buttons
+from plugins.p_ttishow import stats_text
+from info import *
+from info import OWNER_ID
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, InputMediaPhoto, ChatPermissions
+from pyrogram import Client, filters, enums
+from pyrogram.errors import UserIsBlocked, MessageNotModified, PeerIdInvalid
+from pyrogram.errors.exceptions.bad_request_400 import MediaEmpty, PhotoInvalidDimensions, WebpageMediaEmpty
+from utils import get_size, is_subscribed, pub_is_subscribed, get_poster, temp, get_settings, save_group_settings, send_all
+from database.users_chats_db import db
+from database.ia_filterdb import delete_by_query, get_file_details, get_search_results, get_bad_files
+from database.filters_mdb import del_all, find_filter, get_filters
+from database.connections_mdb import active_connection, all_connections, delete_connection, if_active, make_active, make_inactive
+from database.gfilters_mdb import find_gfilter, get_gfilters, del_allg
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.ERROR)
+lock = asyncio.Lock()
+
+BUTTON = {}
+BUTTONS = Capped()
+FRESH = Capped()
+BUTTONS0 = Capped()
+BUTTONS1 = Capped()
+BUTTONS2 = Capped()
+SPELL_CHECK = Capped()
+REQUEST_LINK = {}
+POSTERS = Capped(1000)
+temp.GETALL, temp.SHORT = Capped(), Capped(50000)  # bounded, so memory stays flat
+
+
+def per_page(settings):
+    return 10 if settings.get("max_btn", True) else int(MAX_B_TN)
+
+
+async def cached_poster(search, file_name):
+    """TMDB is the slowest step of a search, so reuse earlier answers."""
+    key = (search, re.findall(r"[1-2]\d{3}", file_name)[:1].__str__())
+    if key not in POSTERS:
+        result = await get_poster(search, file=file_name)
+        if not result:
+            return None  # do not remember failures
+        POSTERS[key] = result
+    return POSTERS[key]
+
+
+LANGUAGE_GUIDES = ('tamil', 'english', 'hindi', 'telugu', 'malayalam', 'urdu', 'bangladesh', 'kannada', 'gujarati')
+FILLER_WORDS = {"in", "upload", "series", "full", "horror", "thriller", "mystery", "print", "file"}
+# Whole words only: without the closing \b, "brother" became "ther" and "newton" became "ton".
+FILLER_RE = re.compile(r"\b(pl(i|e)*?(s|z+|ease|se|ese|(e+)s(e)?)|((send|snd|giv(e)?|gib)(\sme)?)|movie(s)?|new|latest|bro|bruh|broh|helo|that|find|dubbed|link|venum|iruka|pannunga|pannungga|anuppunga|anupunga|anuppungga|anupungga|film|undo|kitti|kitty|tharu|kittumo|kittum|any(one)|with\ssubtitle(s)?)\b", re.IGNORECASE)
+IGNORE_RE = re.compile(r"^[/,!.\U0001F600-\U000E007F]")
+
+
+def settings_keyboard(settings, grp_id):
+    def row(label, key, value):
+        data = f"setgs#{key}#{settings[key]}#{grp_id}"
+        return [InlineKeyboardButton(label, callback_data=data), InlineKeyboardButton(value, callback_data=data)]
+
+    def onoff(key):
+        return '✔ On' if settings[key] else '✘ Oғғ'
+
+    return InlineKeyboardMarkup([
+        row('Result Page', 'button', 'Button' if settings["button"] else 'Tᴇxᴛ'),
+        row('Protect Content', 'file_secure', onoff('file_secure')),
+        row('TMDB', 'tmdb', onoff('tmdb')),
+        row('Spell Check', 'spell_check', onoff('spell_check')),
+        row('Welcome Msg', 'welcome', onoff('welcome')),
+        row('Auto-Delete', 'auto_delete', '5 Mins' if settings["auto_delete"] else '✘ Oғғ'),
+        row('Auto-Filter', 'auto_ffilter', onoff('auto_ffilter')),
+        row('Max Buttons', 'max_btn', '10' if settings["max_btn"] else f'{MAX_B_TN}'),
+        row('ShortLink', 'is_shortlink', onoff('is_shortlink')),
+    ])
+
+
+TOGGLES = ('button', 'file_secure', 'tmdb', 'spell_check', 'welcome', 'auto_delete', 'auto_ffilter', 'max_btn', 'is_shortlink')
+
+
+async def may_manage(client, grp_id, user_id):
+    """True when the user is a bot admin or an admin/owner of the group. A user who is not in the group
+    (or a group the bot cannot see) is simply 'no' instead of an unhandled error."""
+    if user_id in ADMINS:
+        return True
+    try:
+        member = await client.get_chat_member(int(grp_id), user_id)
+    except Exception as e:
+        logger.info("Could not check %s in %s: %s", user_id, grp_id, e)
+        return False
+    return member.status in (enums.ChatMemberStatus.ADMINISTRATOR, enums.ChatMemberStatus.OWNER)
+
+
+async def get_request_channel_link(client):
+    """Invite link of REQST_CHANNEL, created once and cached."""
+    if "url" not in REQUEST_LINK:
+        REQUEST_LINK["url"] = (await client.create_chat_invite_link(int(REQST_CHANNEL))).invite_link
+    return REQUEST_LINK["url"]
+
+def searchable(text):
+    return len(text) < 100 and not IGNORE_RE.match(text)
+
+
+def clean_query(text):
+    words = " ".join(w for w in text.lower().split() if w not in FILLER_WORDS)
+    words = " ".join(FILLER_RE.sub("", words).split())
+    # dots and dashes separate words ('Spider.Man' -> 'spider man'); saved file names are cleaned the same way
+    return " ".join(words.replace("-", " ").replace(".", " ").replace(":", "").split())
+
+
+def clean_name(name):
+    return " ".join(w for w in name.split() if not w.startswith(('[', '@', 'www.')))
+
+
+def start_markup(user_id=None):
+    rows = [[InlineKeyboardButton('➕ Add me to your group', url=f'http://t.me/{temp.U_NAME}?startgroup=true')]]
+    perks = []
+    if PREMIUM_MODE:
+        perks.append(InlineKeyboardButton('💎 Premium', callback_data='buy_premium'))
+    if REFERRAL_MODE:
+        perks.append(InlineKeyboardButton('🎁 Refer & earn', callback_data='referral'))
+    if perks:
+        rows.append(perks)
+    rows += [
+        [InlineKeyboardButton('💰 Earn money', callback_data="shortlink_info"), InlineKeyboardButton('🎬 Movie group', url=GRP_LNK)],
+        [InlineKeyboardButton('📖 Help', callback_data='help'), InlineKeyboardButton('ℹ️ About', callback_data='about')],
+        [InlineKeyboardButton('📢 Updates channel', url=CHNL_LNK)],
+    ]
+    if CLONE_MODE:
+        rows.append([InlineKeyboardButton('🤖 Create your clone bot', callback_data='clone')])
+    if user_id == OWNER_ID:
+        rows.append([InlineKeyboardButton('👑 Owner panel', callback_data='pnl:home')])
+    return InlineKeyboardMarkup(rows)
+
+
+def result_keyboard(settings, key, req, files, total, offset=0, n_offset="", back=None, pager=True):
+    """The one place that draws search result buttons (used by every filter and page)."""
+    pre = 'filep' if settings['file_secure'] else 'file'
+    rows = [
+        [InlineKeyboardButton("𝐒𝐞𝐧𝐝 𝐀𝐥𝐥", callback_data=f"sendfiles#{key}"),
+         InlineKeyboardButton("Languages", callback_data=f"languages#{key}"),
+         InlineKeyboardButton("Years", callback_data=f"years#{key}")],
+        [InlineKeyboardButton("Quality", callback_data=f"qualities#{key}"),
+         InlineKeyboardButton("Episodes", callback_data=f"episodes#{key}"),
+         InlineKeyboardButton("Seasons", callback_data=f"seasons#{key}")],
+    ]
+    if settings['button']:
+        rows += [[InlineKeyboardButton(f"[{get_size(f['file_size'])}] {clean_name(f['file_name'])}",
+                                       callback_data=f"{pre}#{f['file_id']}")] for f in files]
+    if pager:
+        size = per_page(settings)
+        number = InlineKeyboardButton(f"{math.ceil(offset / size) + 1} / {max(1, math.ceil(total / size))}", callback_data="pages")
+        nav = []
+        if offset:
+            nav.append(InlineKeyboardButton("⌫ 𝐁𝐀𝐂𝐊", callback_data=f"next_{req}_{key}_{max(0, offset - size)}"))
+        elif n_offset:
+            nav.append(InlineKeyboardButton("𝐏𝐀𝐆𝐄", callback_data="pages"))
+        if offset or n_offset:
+            nav.append(number)
+            if n_offset:
+                nav.append(InlineKeyboardButton("𝐍𝐄𝐗𝐓 ➪", callback_data=f"next_{req}_{key}_{n_offset}"))
+        else:
+            nav.append(InlineKeyboardButton("𝐍𝐎 𝐌𝐎𝐑𝐄 𝐏𝐀𝐆𝐄𝐒 𝐀𝐕𝐀𝐈𝐋𝐀𝐁𝐋𝐄", callback_data="pages"))
+        rows.append(nav)
+    if back:
+        rows.append([InlineKeyboardButton("↭ ʙᴀᴄᴋ ᴛᴏ ʜᴏᴍᴇ ↭", callback_data=back)])
+    return InlineKeyboardMarkup(rows)
+
+
+async def build_caption(settings, files, message, user, search, started):
+    """Result text. `message` is the user's search message."""
+    seconds = f"{time.monotonic() - started:.2f}"
+    mention = user.mention if user else "Anonymous"
+    safe = html.escape(search, quote=False)
+    tmdb = await cached_poster(search, files[0]['file_name']) if settings["tmdb"] else None
+    cap = None
+    if tmdb:
+        data = dict(tmdb, qurey=safe, query=safe, search=safe, message=message, mention=mention, remaining_seconds=seconds)
+        for template in (settings.get('template'), script.TMDB_TEMPLATE_TXT):
+            try:
+                cap = template.format(**data) + "\n\n"
+                break
+            except Exception as e:  # a broken custom template must not break search
+                logger.warning("Bad TMDB template: %r", e)
+    if cap is None:
+        cap = (f"<b>Tʜᴇ Rᴇꜱᴜʟᴛꜱ Fᴏʀ ☞ {safe}\n\nRᴇǫᴜᴇsᴛᴇᴅ Bʏ ☞ {mention}\n\nʀᴇsᴜʟᴛ sʜᴏᴡ ɪɴ ☞ {seconds} sᴇᴄᴏɴᴅs\n\n"
+               f"ᴘᴏᴡᴇʀᴇᴅ ʙʏ ☞ : {message.chat.title} \n\n⚠️ ᴀꜰᴛᴇʀ 5 ᴍɪɴᴜᴛᴇꜱ ᴛʜɪꜱ ᴍᴇꜱꜱᴀɢᴇ ᴡɪʟʟ ʙᴇ ᴀᴜᴛᴏᴍᴀᴛɪᴄᴀʟʟʏ ᴅᴇʟᴇᴛᴇᴅ 🗑️\n\n</b>")
+    if not settings["button"]:
+        cap += "<b><u>🍿 Your Movie Files 👇</u></b>\n\n" + "".join(
+            f"<b>📁 <a href='https://telegram.me/{temp.U_NAME}?start=files_{f['file_id']}'>[{get_size(f['file_size'])}] "
+            f"{html.escape(clean_name(f['file_name']), quote=False)}</a></b>\n\n" for f in files)
+    return cap, tmdb
+
+
+@Client.on_message(filters.group & filters.text & filters.incoming)
+async def give_filter(client, message):
+    if message.chat.id == SUPPORT_CHAT_ID:
+        _, _, total = await get_search_results(message.chat.id, message.text.lower(), max_results=1, filter=True)
+        if total and message.from_user:
+            await message.reply_text(f"<b>Hᴇʏ {message.from_user.mention}, {total} ʀᴇsᴜʟᴛs ᴀʀᴇ ғᴏᴜɴᴅ ɪɴ ᴍʏ ᴅᴀᴛᴀʙᴀsᴇ ғᴏʀ ʏᴏᴜʀ ᴏ̨ᴜᴇʀʏ {html.escape(message.text)}. \n\nTʜɪs ɪs ᴀ sᴜᴘᴘᴏʀᴛ ɢʀᴏᴜᴘ sᴏ ᴛʜᴀᴛ ʏᴏᴜ ᴄᴀɴ'ᴛ ɢᴇᴛ ғɪʟᴇs ғʀᴏᴍ ʜᴇʀᴇ...\n\nJᴏɪɴ ᴀɴᴅ Sᴇᴀʀᴄʜ Hᴇʀᴇ - {GRP_LNK}</b>")
+        return
+    settings = await get_settings(message.chat.id)
+    if settings['fsub'] and message.from_user:
+        try:
+            btn = await pub_is_subscribed(client, message, settings['fsub'])
+            if btn:
+                btn.append([InlineKeyboardButton("Unmute Me 🔕", callback_data=f"unmuteme#{message.from_user.id}")])
+                await client.restrict_chat_member(message.chat.id, message.from_user.id, ChatPermissions(can_send_messages=False))
+                await message.reply_photo(photo=random.choice(PICS), caption=f"👋 Hello {message.from_user.mention},\n\nPlease join the channel then click on unmute me button. 😇", reply_markup=InlineKeyboardMarkup(btn), parse_mode=enums.ParseMode.HTML)
+                return
+        except Exception as e:
+            logger.exception(e)
+    auto = settings.get('auto_ffilter', True)
+    sent = await send_filters(client, message, settings)
+    if sent and settings.get('auto_delete', True):
+        delete_later(300 if auto else 600, *sent)
+    if auto and searchable(message.text):
+        reply_msg = await message.reply_text(f"<b><i>Searching For {html.escape(message.text)} 🔍</i></b>")
+        await auto_filter(client, message.text, message, reply_msg, True, settings=settings)
+
+
+@Client.on_message(filters.private & filters.text & filters.incoming)
+async def pm_text(bot, message):
+    content = message.text
+    if not PM_SEARCH or content.startswith("#") or not searchable(content):
+        return
+    reply_msg = await message.reply_text(f"<b><i>Searching For {html.escape(content)} 🔍</i></b>", quote=True)
+    await auto_filter(bot, content, message, reply_msg, True)
+
+
+async def is_owner(query):
+    """Only the person who searched may use the result buttons."""
+    original = query.message.reply_to_message
+    if not original or not original.from_user or original.from_user.id == query.from_user.id:
+        return True
+    await query.answer(f"⚠️ ʜᴇʟʟᴏ {query.from_user.first_name},\nᴛʜɪꜱ ɪꜱ ɴᴏᴛ ʏᴏᴜʀ ᴍᴏᴠɪᴇ ʀᴇQᴜᴇꜱᴛ,\nʀᴇQᴜᴇꜱᴛ ʏᴏᴜʀ'ꜱ...", show_alert=True)
+    return False
+
+
+async def show_results(query, key, search, settings, files, total, started, **keyboard):
+    """Redraw a result message in place."""
+    temp.GETALL[key] = files
+    temp.SHORT[query.from_user.id] = query.message.chat.id
+    markup = result_keyboard(settings, key, query.from_user.id, files, total, **keyboard)
+    try:
+        if settings["button"]:
+            await query.edit_message_reply_markup(reply_markup=markup)
+        else:
+            original = query.message.reply_to_message or query.message
+            cap, _ = await build_caption(settings, files, original, query.from_user, search, started)
+            await query.message.edit_text(cap, reply_markup=markup, link_preview_options=NO_PREVIEW)
+    except MessageNotModified:
+        pass
+
+
+async def expired(query):
+    await query.answer(script.OLD_ALRT_TXT.format(query.from_user.first_name), show_alert=True)
+
+
+@Client.on_callback_query(filters.regex(r"^next_"))
+async def next_page(bot, query):
+    started = time.monotonic()
+    _, req, key, offset = query.data.split("_")
+    if int(req) not in [query.from_user.id, 0]:
+        return await query.answer(script.ALRT_TXT.format(query.from_user.first_name), show_alert=True)
+    offset = int(offset) if offset.isdigit() else 0
+    search = BUTTONS.get(key) or FRESH.get(key)
+    if not search:
+        return await expired(query)
+    settings = await get_settings(query.message.chat.id)
+    files, n_offset, total = await get_search_results(query.message.chat.id, search, offset=offset, max_results=per_page(settings), filter=True)
+    if not files:
+        return await query.answer("No more files.")
+    await show_results(query, key, search, settings, files, total, started, offset=offset, n_offset=n_offset)
+    await query.answer()
+
+
+@Client.on_callback_query(filters.regex(r"^spol#"))
+async def advantage_spoll_choker(bot, query):
+    _, user, movie_ = query.data.split('#')
+    if int(user) != 0 and query.from_user.id != int(user):
+        return await query.answer(script.ALRT_TXT.format(query.from_user.first_name), show_alert=True)
+    if movie_ == "close_spellcheck":
+        return await query.message.delete()
+    original = query.message.reply_to_message
+    movies = SPELL_CHECK.get(original.id) if original else None
+    if not movies:
+        return await expired(query)
+    movie = " ".join(re.sub(r"[:\-]", " ", movies[int(movie_)]).split())
+    await query.answer(script.TOP_ALRT_MSG)
+    settings = await get_settings(query.message.chat.id)
+    sent = await send_filters(bot, query.message, settings, text=movie)
+    if sent:
+        if settings.get('auto_delete', True):
+            delete_later(600, *sent)
+        return
+    files, offset, total = await get_search_results(query.message.chat.id, movie, max_results=per_page(settings), filter=True)
+    if files:
+        reply_msg = await query.message.edit_text(f"<b><i>Searching For {html.escape(movie)} 🔍</i></b>")
+        await auto_filter(bot, movie, query, reply_msg, True, (movie, files, offset, total), settings=settings)
+    else:
+        if NO_RESULTS_MSG:
+            await bot.send_message(chat_id=LOG_CHANNEL, text=script.NORSLTS.format(query.from_user.id, query.from_user.mention, movie))
+        delete_later(10, await query.message.edit(script.MVE_NT_FND))
+
+
+MENUS = {  # name: (values, buttons per row, heading, filter prefix)
+    "years": (YEARS, 4, "sᴇʟᴇᴄᴛ ʏᴏᴜʀ ʏᴇᴀʀ", "fy"),
+    "episodes": (EPISODES, 4, "sᴇʟᴇᴄᴛ ʏᴏᴜʀ ᴇᴘɪsᴏᴅᴇ", "fe"),
+    "languages": (LANGUAGES, 2, "👇 𝖲𝖾𝗅𝖾𝖼𝗍 𝖸𝗈𝗎𝗋 𝖫𝖺𝗇𝗀𝗎𝖺𝗀𝖾𝗌 👇", "fl"),
+    "seasons": (SEASONS, 2, "👇 𝖲𝖾𝗅𝖾𝖼𝗍 Season 👇", "fs"),
+    "qualities": (QUALITIES, 2, "⇊ ꜱᴇʟᴇᴄᴛ ʏᴏᴜʀ ǫᴜᴀʟɪᴛʏ ⇊", "fl"),
+}
+
+
+@Client.on_callback_query(filters.regex(r"^(years|episodes|languages|seasons|qualities)#"))
+async def menu_cb_handler(client: Client, query: CallbackQuery):
+    if not await is_owner(query):
+        return
+    name, key = query.data.split("#")
+    if key not in FRESH:
+        return await expired(query)
+    values, width, heading, prefix = MENUS[name]
+    buttons = [InlineKeyboardButton(v.title(), callback_data=f"{prefix}#{v.lower()}#{key}") for v in values]
+    back = f"next_{query.from_user.id}_{key}_0" if name == "seasons" else f"{prefix}#homepage#{key}"
+    if name == "seasons":
+        BUTTONS.pop(key, None)
+    rows = [[InlineKeyboardButton(heading, callback_data="ident")]]
+    rows += [buttons[i:i + width] for i in range(0, len(buttons), width)]
+    rows.append([InlineKeyboardButton("↭ ʙᴀᴄᴋ ᴛᴏ ʜᴏᴍᴇ ↭", callback_data=back)])
+    try:
+        await query.edit_message_reply_markup(reply_markup=InlineKeyboardMarkup(rows))
+    except MessageNotModified:
+        pass
+    await query.answer()
+
+
+NO_FILES = "🚫 𝗡𝗼 𝗙𝗶𝗹𝗲 𝗪𝗲𝗿𝗲 𝗙𝗼𝘂𝗻𝗱 🚫"
+
+
+@Client.on_callback_query(filters.regex(r"^f[yel]#"))
+async def filter_cb_handler(client: Client, query: CallbackQuery):
+    """Year, episode, language and quality filters."""
+    started = time.monotonic()
+    if not await is_owner(query):
+        return
+    prefix, value, key = query.data.split("#")
+    search = FRESH.get(key)
+    if not search:
+        return await expired(query)
+    if value != "homepage" and not re.search(rf"\b{re.escape(value)}\b", search):
+        search = f"{search} {value}"
+    BUTTONS[key] = search
+    chat_id = query.message.chat.id
+    settings = await get_settings(chat_id)
+    files, n_offset, total = await get_search_results(chat_id, search, max_results=per_page(settings), filter=True)
+    if not files:
+        return await query.answer(NO_FILES, show_alert=True)
+    back = None if value == "homepage" else f"{prefix}#homepage#{key}"
+    await show_results(query, key, search, settings, files, total, started, n_offset=n_offset, back=back)
+    await query.answer()
+
+
+@Client.on_callback_query(filters.regex(r"^fs#"))
+async def filter_seasons_cb_handler(client: Client, query: CallbackQuery):
+    started = time.monotonic()
+    if not await is_owner(query):
+        return
+    _, season, key = query.data.split("#")
+    base = FRESH.get(key)
+    if not base:
+        return await expired(query)
+    base = " ".join(re.sub(r"\b(s\d{1,2}|season \d{1,2})\b", "", base).split())
+    number = int(season.split()[-1])
+    terms = (f"season {number}", f"s{number:02d}", f"season {number:02d}")
+    BUTTONS0[key], BUTTONS1[key], BUTTONS2[key] = (f"{base} {t}" for t in terms)
+    chat_id = query.message.chat.id
+    results = await asyncio.gather(*(get_search_results(chat_id, f"{base} {t}", max_results=10, filter=True) for t in terms))
+    files = {}
+    for term, (found, _, _) in zip(terms, results):
+        for file in found:
+            if re.search(rf"{term}(?!\d)", file["file_name"], re.IGNORECASE):  # season 1 is not season 10
+                files[file["file_id"]] = file
+    if not files:
+        return await query.answer(NO_FILES, show_alert=True)
+    settings = await get_settings(chat_id)
+    await show_results(query, key, f"{base} {season}", settings, list(files.values()), len(files), started,
+                       pager=False, back=f"next_{query.from_user.id}_{key}_0")
+    await query.answer()
+
+
+@Client.on_callback_query()
+async def cb_handler(client: Client, query: CallbackQuery):
+    if query.data == "close_data":
+        await query.message.delete()
+    elif query.data == "get_trail":
+        if not PREMIUM_MODE:
+            return await query.answer()
+        user_id = query.from_user.id
+        if not await db.get_free_trial_status(user_id):
+            await db.give_free_trail(user_id)
+            return await query.message.edit_text(script.TRIAL_TXT)
+        return await query.message.edit_text(script.TRIAL_USED_TXT, reply_markup=InlineKeyboardMarkup(
+            [[InlineKeyboardButton("💎 See plans", callback_data="buy_premium")]]))
+
+    elif query.data == "buy_premium":
+        if not PREMIUM_MODE:
+            return await query.answer()
+        await query.answer()
+        btn = [[InlineKeyboardButton("🧾 Send payment receipt", url=OWNER_LNK)],
+               [InlineKeyboardButton("✖️ Close", callback_data="close_data")]]
+        await query.message.reply_photo(photo=PAYMENT_QR, caption=PAYMENT_TEXT, reply_markup=InlineKeyboardMarkup(btn))
+        return
+    elif query.data == "gfiltersdeleteallconfirm":
+        if query.from_user.id not in ADMINS:
+            return await query.answer("Only bot admins can do this!", show_alert=True)
+        await del_allg(query.message, 'gfilters')
+        forget_keywords('gfilters')
+        await query.answer("Done !")
+        return
+    elif query.data == "gfiltersdeleteallcancel":
+        if query.from_user.id not in ADMINS:
+            return await query.answer("Only bot admins can do this!", show_alert=True)
+        await query.message.reply_to_message.delete()
+        await query.message.delete()
+        await query.answer("Process Cancelled !")
+        return
+    elif query.data == "delallconfirm":
+        userid = query.from_user.id
+        chat_type = query.message.chat.type
+
+        if chat_type == enums.ChatType.PRIVATE:
+            grpid = await active_connection(str(userid))
+            if grpid is not None:
+                grp_id = grpid
+                try:
+                    chat = await client.get_chat(grpid)
+                    title = chat.title
+                except:
+                    await query.message.edit_text("Mᴀᴋᴇ sᴜʀᴇ I'ᴍ ᴘʀᴇsᴇɴᴛ ɪɴ ʏᴏᴜʀ ɢʀᴏᴜᴘ!!")
+                    return await query.answer(MSG_ALRT)
+            else:
+                await query.message.edit_text(
+                    "I'ᴍ ɴᴏᴛ ᴄᴏɴɴᴇᴄᴛᴇᴅ ᴛᴏ ᴀɴʏ ɢʀᴏᴜᴘs!\nCʜᴇᴄᴋ /connections ᴏʀ ᴄᴏɴɴᴇᴄᴛ ᴛᴏ ᴀɴʏ ɢʀᴏᴜᴘs"
+                )
+                return await query.answer(MSG_ALRT)
+
+        elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
+            grp_id = query.message.chat.id
+            title = query.message.chat.title
+
+        else:
+            return await query.answer(MSG_ALRT)
+
+        st = await client.get_chat_member(grp_id, userid)
+        if (st.status == enums.ChatMemberStatus.OWNER) or (userid in ADMINS):
+            await del_all(query.message, grp_id, title)
+            forget_keywords(grp_id)
+        else:
+            await query.answer("Yᴏᴜ ɴᴇᴇᴅ ᴛᴏ ʙᴇ Gʀᴏᴜᴘ Oᴡɴᴇʀ ᴏʀ ᴀɴ Aᴜᴛʜ Usᴇʀ ᴛᴏ ᴅᴏ ᴛʜᴀᴛ!", show_alert=True)
+    elif query.data == "delallcancel":
+        userid = query.from_user.id
+        chat_type = query.message.chat.type
+
+        if chat_type == enums.ChatType.PRIVATE:
+            await query.message.reply_to_message.delete()
+            await query.message.delete()
+
+        elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
+            grp_id = query.message.chat.id
+            st = await client.get_chat_member(grp_id, userid)
+            if (st.status == enums.ChatMemberStatus.OWNER) or (userid in ADMINS):
+                await query.message.delete()
+                try:
+                    await query.message.reply_to_message.delete()
+                except:
+                    pass
+            else:
+                await query.answer("Tʜᴀᴛ's ɴᴏᴛ ғᴏʀ ʏᴏᴜ!!", show_alert=True)
+    elif query.data.startswith("groupcb:"):
+        await query.answer()
+
+        group_id = query.data.split(":")[1]
+
+        act = query.data.split(":")[2]
+        hr = await client.get_chat(int(group_id))
+        title = hr.title
+        user_id = query.from_user.id
+
+        if act == "":
+            stat = "CONNECT"
+            cb = "connectcb"
+        else:
+            stat = "DISCONNECT"
+            cb = "disconnect"
+
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton(f"{stat}", callback_data=f"{cb}:{group_id}"),
+             InlineKeyboardButton("DELETE", callback_data=f"deletecb:{group_id}")],
+            [InlineKeyboardButton("BACK", callback_data="backcb")]
+        ])
+
+        await query.message.edit_text(
+            f"Gʀᴏᴜᴘ Nᴀᴍᴇ : **{title}**\nGʀᴏᴜᴘ ID : `{group_id}`",
+            reply_markup=keyboard,
+            parse_mode=enums.ParseMode.MARKDOWN
+        )
+        return await query.answer(MSG_ALRT)
+    elif query.data.startswith("connectcb:"):
+        await query.answer()
+
+        group_id = query.data.split(":")[1]
+
+        hr = await client.get_chat(int(group_id))
+
+        title = hr.title
+
+        user_id = query.from_user.id
+
+        mkact = await make_active(str(user_id), str(group_id))
+
+        if mkact:
+            await query.message.edit_text(
+                f"Cᴏɴɴᴇᴄᴛᴇᴅ ᴛᴏ **{title}**",
+                parse_mode=enums.ParseMode.MARKDOWN
+            )
+        else:
+            await query.message.edit_text('Sᴏᴍᴇ ᴇʀʀᴏʀ ᴏᴄᴄᴜʀʀᴇᴅ!!', parse_mode=enums.ParseMode.MARKDOWN)
+        return await query.answer(MSG_ALRT)
+    elif query.data.startswith("disconnect:"):
+        await query.answer()
+
+        group_id = query.data.split(":")[1]
+
+        hr = await client.get_chat(int(group_id))
+
+        title = hr.title
+        user_id = query.from_user.id
+
+        mkinact = await make_inactive(str(user_id))
+
+        if mkinact:
+            await query.message.edit_text(
+                f"Dɪsᴄᴏɴɴᴇᴄᴛᴇᴅ ғʀᴏᴍ **{title}**",
+                parse_mode=enums.ParseMode.MARKDOWN
+            )
+        else:
+            await query.message.edit_text(
+                f"Sᴏᴍᴇ ᴇʀʀᴏʀ ᴏᴄᴄᴜʀʀᴇᴅ!!",
+                parse_mode=enums.ParseMode.MARKDOWN
+            )
+        return await query.answer(MSG_ALRT)
+    elif query.data.startswith("deletecb:"):
+        await query.answer()
+
+        user_id = query.from_user.id
+        group_id = query.data.split(":")[1]
+
+        delcon = await delete_connection(str(user_id), str(group_id))
+
+        if delcon:
+            await query.message.edit_text(
+                "Sᴜᴄᴄᴇssғᴜʟʟʏ ᴅᴇʟᴇᴛᴇᴅ ᴄᴏɴɴᴇᴄᴛɪᴏɴ !"
+            )
+        else:
+            await query.message.edit_text(
+                f"Sᴏᴍᴇ ᴇʀʀᴏʀ ᴏᴄᴄᴜʀʀᴇᴅ!!",
+                parse_mode=enums.ParseMode.MARKDOWN
+            )
+        return await query.answer(MSG_ALRT)
+    elif query.data == "backcb":
+        await query.answer()
+
+        userid = query.from_user.id
+
+        groupids = await all_connections(str(userid))
+        if groupids is None:
+            await query.message.edit_text(
+                "Tʜᴇʀᴇ ᴀʀᴇ ɴᴏ ᴀᴄᴛɪᴠᴇ ᴄᴏɴɴᴇᴄᴛɪᴏɴs!! Cᴏɴɴᴇᴄᴛ ᴛᴏ sᴏᴍᴇ ɢʀᴏᴜᴘs ғɪʀsᴛ.",
+            )
+            return await query.answer(MSG_ALRT)
+        buttons = await connection_buttons(client, userid, groupids)
+        if buttons:
+            await query.message.edit_text(
+                "Yᴏᴜʀ ᴄᴏɴɴᴇᴄᴛᴇᴅ ɢʀᴏᴜᴘ ᴅᴇᴛᴀɪʟs ;\n\n",
+                reply_markup=InlineKeyboardMarkup(buttons)
+            )
+    elif query.data.startswith("gfilteralert:"):
+        grp_id = query.message.chat.id
+        i = query.data.split(":")[1]
+        keyword = query.data.split(":", 2)[2]
+        reply_text, btn, alerts, fileid = await find_gfilter('gfilters', keyword)
+        if alerts is not None:
+            alerts = ast.literal_eval(alerts)
+            alert = alerts[int(i)]
+            alert = alert.replace("\\n", "\n").replace("\\t", "\t")
+            await query.answer(alert, show_alert=True)
+    
+    elif query.data.startswith("alertmessage:"):
+        grp_id = query.message.chat.id
+        i = query.data.split(":")[1]
+        keyword = query.data.split(":", 2)[2]
+        reply_text, btn, alerts, fileid = await find_filter(grp_id, keyword)
+        if alerts is not None:
+            alerts = ast.literal_eval(alerts)
+            alert = alerts[int(i)]
+            alert = alert.replace("\\n", "\n").replace("\\t", "\t")
+            await query.answer(alert, show_alert=True)
+        
+    if query.data.startswith("file"):
+        original = query.message.reply_to_message
+        if original and original.from_user and original.from_user.id != query.from_user.id:
+            return await query.answer(f"Hᴇʏ {query.from_user.first_name}, Tʜɪs Is Nᴏᴛ Yᴏᴜʀ Mᴏᴠɪᴇ Rᴇǫᴜᴇsᴛ. Rᴇǫᴜᴇsᴛ Yᴏᴜʀ's !", show_alert=True)
+        ident, file_id = query.data.split("#")
+        file, settings = await asyncio.gather(get_file_details(file_id), get_settings(query.message.chat.id))
+        if not file:
+            return await query.answer('Nᴏ sᴜᴄʜ ғɪʟᴇ ᴇxɪsᴛ.')
+        if settings['is_shortlink'] and not await db.has_premium_access(query.from_user.id):
+            temp.SHORT[query.from_user.id] = query.message.chat.id
+            ident = "short"
+        return await query.answer(url=f"https://telegram.me/{temp.U_NAME}?start={ident}_{file_id}")
+
+    elif query.data.startswith("sendfiles"):
+        clicked = query.from_user.id
+        ident, key = query.data.split("#")
+        settings = await get_settings(query.message.chat.id)
+        pre = 'allfilesp' if settings['file_secure'] else 'allfiles'
+        try:
+            if settings['is_shortlink'] and not await db.has_premium_access(query.from_user.id):
+                await query.answer(url=f"https://telegram.me/{temp.U_NAME}?start=sendfiles1_{key}")
+            elif settings['is_shortlink'] and await db.has_premium_access(query.from_user.id):
+                await query.answer(url=f"https://telegram.me/{temp.U_NAME}?start={pre}_{key}")
+                return 
+            else:
+                await query.answer(url=f"https://telegram.me/{temp.U_NAME}?start={pre}_{key}")
+                
+            
+                
+        except UserIsBlocked:
+            await query.answer('Uɴʙʟᴏᴄᴋ ᴛʜᴇ ʙᴏᴛ ᴍᴀʜɴ !', show_alert=True)
+        except PeerIdInvalid:
+            await query.answer(url=f"https://telegram.me/{temp.U_NAME}?start=sendfiles3_{key}")
+        except Exception as e:
+            logger.exception(e)
+            await query.answer(url=f"https://telegram.me/{temp.U_NAME}?start=sendfiles4_{key}")
+
+    elif query.data.startswith("unmuteme"):
+        ident, userid = query.data.split("#")
+        user_id = query.from_user.id
+        settings = await get_settings(int(query.message.chat.id))
+        if int(userid) not in (0, user_id):
+            return await query.answer("This button is not for you!", show_alert=True)
+        try:
+            btn = await pub_is_subscribed(client, query, settings['fsub'])
+            if btn:
+                await query.answer("Kindly Join Given Channel Then Click On Unmute Button", show_alert=True)
+            else:
+                await client.unban_chat_member(query.message.chat.id, user_id)
+                await query.answer("Unmuted Successfully !", show_alert=True)
+                try:
+                    await query.message.delete()
+                except:
+                    return
+        except:
+            await query.answer("Not For Your My Dear", show_alert=True)
+   
+    elif query.data.startswith("del#"):
+        file_id = query.data.split("#")[1]
+        if not await get_file_details(file_id):
+            return await query.answer('Nᴏ sᴜᴄʜ ғɪʟᴇ ᴇxɪsᴛ.')
+        return await query.answer(url=f"https://telegram.me/{temp.U_NAME}?start=file_{file_id}")
+
+    elif query.data.startswith("checksub"):
+        if AUTH_CHANNEL and not await is_subscribed(client, query):
+            await query.answer("Jᴏɪɴ ᴏᴜʀ Bᴀᴄᴋ-ᴜᴘ ᴄʜᴀɴɴᴇʟ ᴍᴀʜɴ! 😒", show_alert=True)
+            return
+        ident, kk, file_id = query.data.split("#")
+        await query.answer(url=f"https://t.me/{temp.U_NAME}?start={kk}_{file_id}")
+    
+    elif query.data == "pages":
+        await query.answer()
+    
+    elif query.data.startswith("send_fsall"):
+        temp_var, ident, key, offset = query.data.split("#")
+        search = BUTTONS0.get(key)
+        if not search:
+            return await expired(query)
+        files, n_offset, total = await get_search_results(query.message.chat.id, search, offset=int(offset), filter=True)
+        await send_all(client, query.from_user.id, files, ident, query.message.chat.id, query.from_user.first_name, query)
+        search = BUTTONS1.get(key)
+        files, n_offset, total = await get_search_results(query.message.chat.id, search, offset=int(offset), filter=True)
+        await send_all(client, query.from_user.id, files, ident, query.message.chat.id, query.from_user.first_name, query)
+        search = BUTTONS2.get(key)
+        files, n_offset, total = await get_search_results(query.message.chat.id, search, offset=int(offset), filter=True)
+        await send_all(client, query.from_user.id, files, ident, query.message.chat.id, query.from_user.first_name, query)
+        await query.answer(f"Hey {query.from_user.first_name}, All files on this page has been sent successfully to your PM !", show_alert=True)
+        
+    elif query.data.startswith("send_fall"):
+        temp_var, ident, key, offset = query.data.split("#")
+        search = FRESH.get(key)
+        if not search:
+            return await expired(query)
+        files, n_offset, total = await get_search_results(query.message.chat.id, search, offset=int(offset), filter=True)
+        await send_all(client, query.from_user.id, files, ident, query.message.chat.id, query.from_user.first_name, query)
+        await query.answer(f"Hey {query.from_user.first_name}, All files on this page has been sent successfully to your PM !", show_alert=True)
+        
+    elif query.data.startswith("killfilesdq"):
+        if query.from_user.id not in ADMINS:
+            return await query.answer("Only bot admins can do this!", show_alert=True)
+        ident, keyword = query.data.split("#", 1)
+        #await query.message.edit_text(f"<b>Fetching Files for your query {keyword} on DB... Please wait...</b>")
+        files, total = await get_bad_files(keyword)
+        await query.message.edit_text("<b>File deletion process will start in 5 seconds !</b>")
+        await asyncio.sleep(5)
+        deleted = 0
+        async with lock:
+            try:
+                ids = [file["file_id"] for file in files]
+                for start in range(0, len(ids), 500):
+                    chunk = {'file_id': {'$in': ids[start:start + 500]}}
+                    deleted += await asyncio.to_thread(delete_by_query, chunk)
+            except Exception as e:
+                logger.exception(e)
+                await query.message.edit_text(f'Error: {e}')
+            else:
+                await query.message.edit_text(f"<b>Process Completed for file deletion !\n\nSuccessfully deleted {str(deleted)} files from database for your query {keyword}.</b>")
+    
+    elif query.data.startswith("opnsetgrp"):
+        ident, grp_id = query.data.split("#")
+        if not await may_manage(client, grp_id, query.from_user.id):
+            return await query.answer("Yᴏᴜ Dᴏɴ'ᴛ Hᴀᴠᴇ Tʜᴇ Rɪɢʜᴛs Tᴏ Dᴏ Tʜɪs !", show_alert=True)
+        title = query.message.chat.title or "this group"
+        settings = await get_settings(grp_id)
+        try:
+            await query.message.edit_text(
+                text=f"<b>Cʜᴀɴɢᴇ Yᴏᴜʀ Sᴇᴛᴛɪɴɢs Fᴏʀ {html.escape(title)} As Yᴏᴜʀ Wɪsʜ ⚙</b>",
+                reply_markup=settings_keyboard(settings, grp_id),
+                link_preview_options=NO_PREVIEW,
+                parse_mode=enums.ParseMode.HTML
+            )
+        except MessageNotModified:
+            pass
+
+    elif query.data.startswith("opnsetpm"):
+        ident, grp_id = query.data.split("#")
+        userid = query.from_user.id
+        if not await may_manage(client, grp_id, userid):
+            return await query.answer("Yᴏᴜ Dᴏɴ'ᴛ Hᴀᴠᴇ Tʜᴇ Rɪɢʜᴛs Tᴏ Dᴏ Tʜɪs !", show_alert=True)
+        title = query.message.chat.title or "this group"
+        settings = await get_settings(grp_id)
+        try:  # send the menu first: if the admin never started the bot, say so instead of claiming it was sent
+            await client.send_message(
+                chat_id=userid,
+                text=f"<b>Cʜᴀɴɢᴇ Yᴏᴜʀ Sᴇᴛᴛɪɴɢs Fᴏʀ {html.escape(title)} As Yᴏᴜʀ Wɪsʜ ⚙</b>",
+                reply_markup=settings_keyboard(settings, grp_id),
+                link_preview_options=NO_PREVIEW,
+                parse_mode=enums.ParseMode.HTML
+            )
+        except (PeerIdInvalid, UserIsBlocked):
+            return await query.answer(f"Start the bot in PM first (t.me/{temp.U_NAME}), then press this button again.", show_alert=True)
+        try:
+            await query.message.edit_text(
+                f"<b>Yᴏᴜʀ sᴇᴛᴛɪɴɢs ᴍᴇɴᴜ ғᴏʀ {html.escape(title)} ʜᴀs ʙᴇᴇɴ sᴇɴᴛ ᴛᴏ ʏᴏᴜʀ PM</b>",
+                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Check PM", url=f"telegram.me/{temp.U_NAME}")]]))
+        except MessageNotModified:
+            pass
+
+    elif query.data.startswith("show_option"):
+        ident, from_user = query.data.split("#")
+        btn = [[
+                InlineKeyboardButton("Unavailable", callback_data=f"unavailable#{from_user}"),
+                InlineKeyboardButton("Uploaded", callback_data=f"uploaded#{from_user}")
+             ],[
+                InlineKeyboardButton("Already Available", callback_data=f"already_available#{from_user}")
+              ]]
+        btn2 = [[
+                 InlineKeyboardButton("View Status", url=f"{query.message.link}")
+               ]]
+        if query.from_user.id in ADMINS:
+            user = await client.get_users(from_user)
+            reply_markup = InlineKeyboardMarkup(btn)
+            await query.message.edit_reply_markup(reply_markup)
+            await query.answer("Hᴇʀᴇ ᴀʀᴇ ᴛʜᴇ ᴏᴘᴛɪᴏɴs !")
+        else:
+            await query.answer("Yᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ sᴜғғɪᴄɪᴀɴᴛ ʀɪɢʜᴛs ᴛᴏ ᴅᴏ ᴛʜɪs !", show_alert=True)
+        
+    elif query.data.startswith("unavailable"):
+        ident, from_user = query.data.split("#")
+        btn = [[
+                InlineKeyboardButton("⚠️ Unavailable ⚠️", callback_data=f"unalert#{from_user}")
+              ]]
+        btn2 = [[
+                 InlineKeyboardButton('Join Channel', url=await get_request_channel_link(client)),
+                 InlineKeyboardButton("View Status", url=f"{query.message.link}")
+               ]]
+        if query.from_user.id in ADMINS:
+            user = await client.get_users(from_user)
+            reply_markup = InlineKeyboardMarkup(btn)
+            content = html.escape(query.message.text)
+            await query.message.edit_text(f"<b><strike>{content}</strike></b>")
+            await query.message.edit_reply_markup(reply_markup)
+            await query.answer("Sᴇᴛ ᴛᴏ Uɴᴀᴠᴀɪʟᴀʙʟᴇ !")
+            try:
+                await client.send_message(chat_id=int(from_user), text=f"<b>Hᴇʏ {user.mention}, Sᴏʀʀʏ Yᴏᴜʀ ʀᴇᴏ̨ᴜᴇsᴛ ɪs ᴜɴᴀᴠᴀɪʟᴀʙʟᴇ. Sᴏ ᴏᴜʀ ᴍᴏᴅᴇʀᴀᴛᴏʀs ᴄᴀɴ'ᴛ ᴜᴘʟᴏᴀᴅ ɪᴛ.</b>", reply_markup=InlineKeyboardMarkup(btn2))
+            except UserIsBlocked:
+                await client.send_message(chat_id=int(SUPPORT_CHAT_ID), text=f"<b>Hᴇʏ {user.mention}, Sᴏʀʀʏ Yᴏᴜʀ ʀᴇᴏ̨ᴜᴇsᴛ ɪs ᴜɴᴀᴠᴀɪʟᴀʙʟᴇ. Sᴏ ᴏᴜʀ ᴍᴏᴅᴇʀᴀᴛᴏʀs ᴄᴀɴ'ᴛ ᴜᴘʟᴏᴀᴅ ɪᴛ.\n\nNᴏᴛᴇ: Tʜɪs ᴍᴇssᴀɢᴇ ɪs sᴇɴᴛ ᴛᴏ ᴛʜɪs ɢʀᴏᴜᴘ ʙᴇᴄᴀᴜsᴇ ʏᴏᴜ'ᴠᴇ ʙʟᴏᴄᴋᴇᴅ ᴛʜᴇ ʙᴏᴛ. Tᴏ sᴇɴᴅ ᴛʜɪs ᴍᴇssᴀɢᴇ ᴛᴏ ʏᴏᴜʀ PM, Mᴜsᴛ ᴜɴʙʟᴏᴄᴋ ᴛʜᴇ ʙᴏᴛ.</b>", reply_markup=InlineKeyboardMarkup(btn2))
+        else:
+            await query.answer("Yᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ sᴜғғɪᴄɪᴀɴᴛ ʀɪɢʜᴛs ᴛᴏ ᴅᴏ ᴛʜɪs !", show_alert=True)
+
+    elif query.data.startswith("uploaded"):
+        ident, from_user = query.data.split("#")
+        btn = [[
+                InlineKeyboardButton("✅ Uploaded ✅", callback_data=f"upalert#{from_user}")
+              ]]
+        btn2 = [[
+                 InlineKeyboardButton('Join Channel', url=await get_request_channel_link(client)),
+                 InlineKeyboardButton("View Status", url=f"{query.message.link}")
+               ],[
+                 InlineKeyboardButton("Reǫuest Group Link", url=GRP_LNK)
+               ]]
+        if query.from_user.id in ADMINS:
+            user = await client.get_users(from_user)
+            reply_markup = InlineKeyboardMarkup(btn)
+            content = html.escape(query.message.text)
+            await query.message.edit_text(f"<b><strike>{content}</strike></b>")
+            await query.message.edit_reply_markup(reply_markup)
+            await query.answer("Sᴇᴛ ᴛᴏ Uᴘʟᴏᴀᴅᴇᴅ !")
+            try:
+                await client.send_message(chat_id=int(from_user), text=f"<b>Hᴇʏ {user.mention}, Yᴏᴜʀ ʀᴇᴏ̨ᴜᴇsᴛ ʜᴀs ʙᴇᴇɴ ᴜᴘʟᴏᴀᴅᴇᴅ ʙʏ ᴏᴜʀ ᴍᴏᴅᴇʀᴀᴛᴏʀs. Kɪɴᴅʟʏ sᴇᴀʀᴄʜ ɪɴ ᴏᴜʀ Gʀᴏᴜᴘ.</b>", reply_markup=InlineKeyboardMarkup(btn2))
+            except UserIsBlocked:
+                await client.send_message(chat_id=int(SUPPORT_CHAT_ID), text=f"<b>Hᴇʏ {user.mention}, Yᴏᴜʀ ʀᴇᴏ̨ᴜᴇsᴛ ʜᴀs ʙᴇᴇɴ ᴜᴘʟᴏᴀᴅᴇᴅ ʙʏ ᴏᴜʀ ᴍᴏᴅᴇʀᴀᴛᴏʀs. Kɪɴᴅʟʏ sᴇᴀʀᴄʜ ɪɴ ᴏᴜʀ Gʀᴏᴜᴘ.\n\nNᴏᴛᴇ: Tʜɪs ᴍᴇssᴀɢᴇ ɪs sᴇɴᴛ ᴛᴏ ᴛʜɪs ɢʀᴏᴜᴘ ʙᴇᴄᴀᴜsᴇ ʏᴏᴜ'ᴠᴇ ʙʟᴏᴄᴋᴇᴅ ᴛʜᴇ ʙᴏᴛ. Tᴏ sᴇɴᴅ ᴛʜɪs ᴍᴇssᴀɢᴇ ᴛᴏ ʏᴏᴜʀ PM, Mᴜsᴛ ᴜɴʙʟᴏᴄᴋ ᴛʜᴇ ʙᴏᴛ.</b>", reply_markup=InlineKeyboardMarkup(btn2))
+        else:
+            await query.answer("Yᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ sᴜғғɪᴄɪᴀɴᴛ ʀɪɢᴛs ᴛᴏ ᴅᴏ ᴛʜɪs !", show_alert=True)
+
+    elif query.data.startswith("already_available"):
+        ident, from_user = query.data.split("#")
+        btn = [[
+            InlineKeyboardButton("🟢 Already Available 🟢", callback_data=f"alalert#{from_user}")
+        ]]
+        btn2 = [[
+            InlineKeyboardButton('Join Channel', url=await get_request_channel_link(client)),
+            InlineKeyboardButton("View Status", url=f"{query.message.link}")
+        ],[
+            InlineKeyboardButton("Reǫuest Group Link", url=CHNL_LNK)
+        ]]
+        if query.from_user.id in ADMINS:
+            user = await client.get_users(from_user)
+            reply_markup = InlineKeyboardMarkup(btn)
+            content = html.escape(query.message.text)
+            await query.message.edit_text(f"<b><strike>{content}</strike></b>")
+            await query.message.edit_reply_markup(reply_markup)
+            await query.answer("Sᴇᴛ ᴛᴏ Aʟʀᴇᴀᴅʏ Aᴠᴀɪʟᴀʙʟᴇ !")
+            try:
+                await client.send_message(chat_id=int(from_user), text=f"<b>Hᴇʏ {user.mention}, Yᴏᴜʀ ʀᴇᴏ̨ᴜᴇsᴛ ɪs ᴀʟʀᴇᴀᴅʏ ᴀᴠᴀɪʟᴀʙʟᴇ ᴏɴ ᴏᴜʀ ʙᴏᴛ's ᴅᴀᴛᴀʙᴀsᴇ. Kɪɴᴅʟʏ sᴇᴀʀᴄʜ ɪɴ ᴏᴜʀ Gʀᴏᴜᴘ.</b>", reply_markup=InlineKeyboardMarkup(btn2))
+            except UserIsBlocked:
+                await client.send_message(chat_id=int(SUPPORT_CHAT_ID), text=f"<b>Hᴇʏ {user.mention}, Yᴏᴜʀ ʀᴇᴏ̨ᴜᴇsᴛ ɪs ᴀʟʀᴇᴀᴅʏ ᴀᴠᴀɪʟᴀʙʟᴇ ᴏɴ ᴏᴜʀ ʙᴏᴛ's ᴅᴀᴛᴀʙᴀsᴇ. Kɪɴᴅʟʏ sᴇᴀʀᴄʜ ɪɴ ᴏᴜʀ Gʀᴏᴜᴘ.\n\nNᴏᴛᴇ: Tʜɪs ᴍᴇssᴀɢᴇ ɪs sᴇɴᴛ ᴛᴏ ᴛʜɪs ɢʀᴏᴜᴘ ʙᴇᴄᴀᴜsᴇ ʏᴏᴜ'ᴠᴇ ʙʟᴏᴄᴋᴇᴅ ᴛʜᴇ ʙᴏᴛ. Tᴏ sᴇɴᴅ ᴛʜɪs ᴍᴇssᴀɢᴇ ᴛᴏ ʏᴏᴜʀ PM, Mᴜsᴛ ᴜɴʙʟᴏᴄᴋ ᴛʜᴇ ʙᴏᴛ.</b>", reply_markup=InlineKeyboardMarkup(btn2))
+        else:
+            await query.answer("Yᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ sᴜғғɪᴄɪᴀɴᴛ ʀɪɢᴛs ᴛᴏ ᴅᴏ ᴛʜɪs !", show_alert=True)
+
+    elif query.data.startswith("alalert"):
+        ident, from_user = query.data.split("#")
+        if int(query.from_user.id) == int(from_user):
+            user = await client.get_users(from_user)
+            await query.answer(f"Hᴇʏ {user.first_name}, Yᴏᴜʀ Rᴇᴏ̨ᴜᴇsᴛ ɪs Aʟʀᴇᴀᴅʏ Aᴠᴀɪʟᴀʙʟᴇ !", show_alert=True)
+        else:
+            await query.answer("Yᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ sᴜғғɪᴄɪᴀɴᴛ ʀɪɢᴛs ᴛᴏ ᴅᴏ ᴛʜɪs !", show_alert=True)
+
+    elif query.data.startswith("upalert"):
+        ident, from_user = query.data.split("#")
+        if int(query.from_user.id) == int(from_user):
+            user = await client.get_users(from_user)
+            await query.answer(f"Hᴇʏ {user.first_name}, Yᴏᴜʀ Rᴇᴏ̨ᴜᴇsᴛ ɪs Uᴘʟᴏᴀᴅᴇᴅ !", show_alert=True)
+        else:
+            await query.answer("Yᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ sᴜғғɪᴄɪᴀɴᴛ ʀɪɢᴛs ᴛᴏ ᴅᴏ ᴛʜɪs !", show_alert=True)
+        
+    elif query.data.startswith("unalert"):
+        ident, from_user = query.data.split("#")
+        if int(query.from_user.id) == int(from_user):
+            user = await client.get_users(from_user)
+            await query.answer(f"Hᴇʏ {user.first_name}, Yᴏᴜʀ Rᴇᴏ̨ᴜᴇsᴛ ɪs Uɴᴀᴠᴀɪʟᴀʙʟᴇ !", show_alert=True)
+        else:
+            await query.answer("Yᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ sᴜғғɪᴄɪᴀɴᴛ ʀɪɢᴛs ᴛᴏ ᴅᴏ ᴛʜɪs !", show_alert=True)
+
+    elif query.data == "reqinfo":
+        await query.answer(text=script.REQINFO, show_alert=True)
+
+    elif query.data == "select":
+        await query.answer(text=script.SELECT, show_alert=True)
+
+    elif query.data == "sinfo":
+        await query.answer(text=script.SINFO, show_alert=True)
+
+    elif query.data == "start":
+        reply_markup = start_markup(query.from_user.id)
+        await query.message.edit_media(
+            InputMediaPhoto(random.choice(PICS), caption=script.START_TXT.format(query.from_user.mention, temp.U_NAME, temp.B_NAME), parse_mode=enums.ParseMode.HTML),
+            reply_markup=reply_markup
+        )
+        await query.answer(MSG_ALRT)
+
+    elif query.data == "clone":
+        buttons = [[
+            InlineKeyboardButton('⟸ Back', callback_data='start')
+        ]]
+        reply_markup = InlineKeyboardMarkup(buttons)
+        await query.message.edit_media(
+            InputMediaPhoto(random.choice(PICS), caption=script.CLONE_TXT, parse_mode=enums.ParseMode.HTML),
+            reply_markup=reply_markup
+        )
+        
+    elif query.data == "about":
+        buttons = [[
+            InlineKeyboardButton('Support Group', url=GRP_LNK),
+            InlineKeyboardButton('Source Code', url="https://github.com/VJBots/VJ-FILTER-BOT")
+        ],[
+            InlineKeyboardButton('Home', callback_data='start'),
+            InlineKeyboardButton('Close', callback_data='close_data')
+        ]]
+        reply_markup = InlineKeyboardMarkup(buttons)
+        await query.message.edit_media(
+            InputMediaPhoto(random.choice(PICS), caption=script.ABOUT_TXT.format(temp.U_NAME, temp.B_NAME, OWNER_LNK), parse_mode=enums.ParseMode.HTML),
+            reply_markup=reply_markup
+        )
+    elif query.data == "referral":
+        if not REFERRAL_MODE:
+            return await query.answer()
+        await query.answer()
+        from plugins.commands import referral_page  # imported here: commands.py imports this module
+        text, rows = await referral_page(query.from_user.id)
+        rows.append([InlineKeyboardButton("✖️ Close", callback_data="close_data")])
+        await query.message.reply_text(text, reply_markup=InlineKeyboardMarkup(rows), link_preview_options=NO_PREVIEW)
+    elif query.data in ("stats", "rfrsh"):
+        await query.answer("Fetching MongoDb DataBase")
+        reply_markup = InlineKeyboardMarkup([[
+            InlineKeyboardButton('⟸ Back', callback_data='help'),
+            InlineKeyboardButton('⟲ Refresh', callback_data='rfrsh')
+        ]])
+        text = await stats_text()
+        await query.message.edit_media(
+            InputMediaPhoto(random.choice(PICS), caption=text, parse_mode=enums.ParseMode.HTML),
+            reply_markup=reply_markup
+        )
+    elif query.data == "shortlink_info":
+        btn = [[
+            InlineKeyboardButton("👇Select Your Language 👇", callback_data="laninfo")
+        ],[
+            InlineKeyboardButton("Tamil", callback_data="tamil_info"),
+            InlineKeyboardButton("English", callback_data="english_info"),
+            InlineKeyboardButton("Hindi", callback_data="hindi_info")
+        ],[
+            InlineKeyboardButton("Malayalam", callback_data="malayalam_info"),
+            InlineKeyboardButton("Urdu", callback_data="urdu_info"),
+            InlineKeyboardButton("Bangla", callback_data="bangladesh_info")
+        ],[
+            InlineKeyboardButton("Telugu", callback_data="telugu_info"),
+            InlineKeyboardButton("Kannada", callback_data="kannada_info"),
+            InlineKeyboardButton("Gujarati", callback_data="gujarati_info")
+        ],[
+            InlineKeyboardButton("⟸ Back", callback_data="start")
+        ]]
+        reply_markup = InlineKeyboardMarkup(btn)
+        await query.message.edit_media(
+            InputMediaPhoto(random.choice(PICS), caption=(script.SHORTLINK_INFO), parse_mode=enums.ParseMode.HTML),
+            reply_markup=reply_markup
+        )
+    elif query.data.endswith("_info") and query.data[:-5] in LANGUAGE_GUIDES:
+        text = getattr(script, query.data[:-5].upper() + "_INFO")
+        text = text.replace("{message.from_user.mention}", query.from_user.mention)
+        markup = InlineKeyboardMarkup([[
+            InlineKeyboardButton("⟸ Back", callback_data="start"),
+            InlineKeyboardButton("Contact", url=OWNER_LNK)
+        ]])
+        await query.message.edit_text(text, reply_markup=markup, parse_mode=enums.ParseMode.HTML)
+    elif query.data.startswith("setgs"):
+        ident, set_type, status, grp_id = query.data.split("#")
+        grpid = int(grp_id)
+        if set_type not in TOGGLES:
+            return await query.answer()
+        if not await may_manage(client, grpid, query.from_user.id):
+            return await query.answer("Yᴏᴜ Dᴏɴ'ᴛ Hᴀᴠᴇ Tʜᴇ Rɪɢʜᴛs Tᴏ Dᴏ Tʜɪs !", show_alert=True)
+
+        # Flip the value that is saved NOW, not the one printed on the button: a second admin (or an old
+        # menu) could be looking at a stale value and the toggle would then set it the wrong way.
+        settings = await get_settings(grpid)
+        new_value = not settings[set_type]
+        if set_type == "is_shortlink" and new_value and not settings.get('shortlink'):
+            return await query.answer(text="First Add Your Shortlink Url And Api By /shortlink Command, Then Turn Me On.", show_alert=True)
+        await save_group_settings(grpid, set_type, new_value)
+        settings[set_type] = new_value
+
+        try:
+            await query.message.edit_reply_markup(settings_keyboard(settings, grp_id))
+        except MessageNotModified:
+            pass
+        return await query.answer("Sᴀᴠᴇᴅ ✔")
+    try:
+        await query.answer(MSG_ALRT)
+    except Exception:
+        pass  # this query was already answered above
+
+async def auto_filter(client, name, msg, reply_msg, ai_search, spoll=False, settings=None):
+    started = time.monotonic()
+    if not spoll:
+        message = msg
+        if not searchable(message.text):
+            return await reply_msg.delete()
+        search = clean_query(name)
+        settings = settings or await get_settings(message.chat.id)
+        files, offset, total = await get_search_results(message.chat.id, search, max_results=per_page(settings), filter=True) if search else ([], "", 0)
+        if not files:
+            if settings["spell_check"]:
+                return await advantage_spell_chok(client, name, msg, reply_msg, ai_search)
+            # the bot sends HTML: markdown stars were shown as text, and an unescaped < in a query broke the message
+            notice = await reply_msg.edit_text(f"<b>⚠️ No File Found For Your Query - {html.escape(name)}\nMake Sure Spelling Is Correct.</b>")
+            if settings.get('auto_delete', True):
+                delete_later(60, notice)
+            return notice
+    else:
+        message = msg.message.reply_to_message  # msg is the callback query
+        search, files, offset, total = spoll
+        settings = settings or await get_settings(message.chat.id)
+    key = f"{message.chat.id}-{message.id}"
+    req = message.from_user.id if message.from_user else 0
+    FRESH[key] = search
+    BUTTONS.pop(key, None)
+    temp.GETALL[key] = files
+    temp.SHORT[req] = message.chat.id
+    markup = result_keyboard(settings, key, req, files, total, n_offset=offset)
+    cap, tmdb = await build_caption(settings, files, message, message.from_user, search, started)
+
+    result = None
+    poster = tmdb.get('poster') if tmdb else None
+    if poster:
+        for url in (poster, poster.replace('/w500/', '/w342/')):
+            try:
+                result = await message.reply_photo(photo=url, caption=cap, reply_markup=markup)
+                break
+            except (MediaEmpty, PhotoInvalidDimensions, WebpageMediaEmpty):
+                continue
+            except Exception as e:  # e.g. caption too long for a photo: fall back to text
+                logger.warning(e)
+                break
+        if result:
+            await reply_msg.delete()
+    if not result:
+        result = await reply_msg.edit_text(text=cap, reply_markup=markup, link_preview_options=NO_PREVIEW)
+    if settings.get('auto_delete', True):
+        delete_later(300, result, message)
+
+
+async def advantage_spell_chok(client, name, msg, reply_msg, vj_search):
+    mv_id = msg.id
+    mv_rqst = name
+    reqstr = msg.from_user
+    reqstr1 = reqstr.id if reqstr else 0
+    settings = await get_settings(msg.chat.id)
+    async def no_result():
+        if NO_RESULTS_MSG and reqstr:
+            await client.send_message(chat_id=LOG_CHANNEL, text=script.NORSLTS.format(reqstr.id, reqstr.mention, mv_rqst))
+        button = [[InlineKeyboardButton("Google", url="https://www.google.com/search?q=" + quote_plus(mv_rqst))]]
+        delete_later(30, await reply_msg.edit_text(text=script.I_CUDNT.format(mv_rqst), reply_markup=InlineKeyboardMarkup(button)))
+
+    try:
+        movies = await get_poster(mv_rqst, bulk=True)
+    except Exception as e:
+        logger.exception(e)
+        movies = None
+    if not movies:
+        return await no_result()
+    movielist = []
+    if not movies:
+        reqst_gle = mv_rqst.replace(" ", "+")
+        button = [[
+            InlineKeyboardButton("Google", url=f"https://www.google.com/search?q={reqst_gle}")
+        ]]
+        if NO_RESULTS_MSG:
+            await client.send_message(chat_id=LOG_CHANNEL, text=(script.NORSLTS.format(reqstr.id, reqstr.mention, mv_rqst)))
+        k = await reply_msg.edit_text(text=script.I_CUDNT.format(mv_rqst), reply_markup=InlineKeyboardMarkup(button))
+        delete_later(30, k)
+        return
+    movielist += [movie.get('title') for movie in movies]
+    movielist += [f"{movie.get('title')} {movie.get('year')}" for movie in movies]
+    SPELL_CHECK[mv_id] = movielist
+    if AI_SPELL_CHECK == True and vj_search == True:
+        await reply_msg.edit_text("<b><i>I Am Trying To Find Your Movie With Your Wrong Spelling.</i></b>")
+        first = mv_rqst[:1].lower()
+        titles = [m.get('title') for m in movies if (m.get('title') or "")[:1].lower() == first]
+        found = await asyncio.gather(*(get_search_results(msg.chat.id, t.lower(), max_results=1, filter=True) for t in titles))
+        for title, (files, _, _) in zip(titles, found):
+            if files:
+                return await auto_filter(client, title, msg, reply_msg, False, settings=settings)
+        return await no_result()
+    else:
+        btn = [
+            [
+                InlineKeyboardButton(
+                    text=movie_name.strip(),
+                    callback_data=f"spol#{reqstr1}#{k}",
+                )
+            ]
+            for k, movie_name in enumerate(movielist)
+        ]
+        btn.append([InlineKeyboardButton(text="Close", callback_data=f'spol#{reqstr1}#close_spellcheck')])
+        spell_check_del = await reply_msg.edit_text(
+            text=script.CUDNT_FND.format(mv_rqst),
+            reply_markup=InlineKeyboardMarkup(btn)
+        )
+        if settings.get('auto_delete', True):
+            delete_later(600, spell_check_del)
+
+def _matching_keyword(keywords, text):
+    for keyword in sorted(keywords, key=len, reverse=True):
+        if re.search(r"(?<!\w)" + re.escape(keyword) + r"(?!\w)", text, flags=re.IGNORECASE):
+            return keyword
+
+
+async def _send_filter(client, message, found, protect):
+    """Send one saved filter reply. Returns the sent message or None."""
+    reply_text, btn, _, fileid = found
+    if btn is None:
+        return None
+    reply_text = (reply_text or "").replace("\\n", "\n").replace("\\t", "\t")
+    reply_id = message.reply_to_message.id if message.reply_to_message else message.id
+    try:
+        markup = None if btn == "[]" else InlineKeyboardMarkup(eval(btn))
+        if fileid == "None":
+            return await client.send_message(
+                message.chat.id, reply_text, link_preview_options=NO_PREVIEW,
+                reply_markup=markup, protect_content=protect, reply_to_message_id=reply_id)
+        return await client.send_cached_media(
+            message.chat.id, fileid, caption=reply_text, reply_markup=markup,
+            protect_content=protect, reply_to_message_id=reply_id)
+    except Exception as e:
+        logger.exception(e)
+
+
+async def send_filters(client, message, settings, text=None):
+    """Send the matching global and group filters. Returns the messages sent."""
+    name = text or message.text
+    group_id = message.chat.id
+    global_words, group_words = await asyncio.gather(
+        cached_keywords('gfilters', lambda: get_gfilters('gfilters')),
+        cached_keywords(group_id, lambda: get_filters(group_id)))
+    sent = []
+    keyword = _matching_keyword(global_words, name)
+    if keyword:
+        sent.append(await _send_filter(client, message, await find_gfilter('gfilters', keyword), False))
+    keyword = _matching_keyword(group_words, name)
+    if keyword:
+        sent.append(await _send_filter(client, message, await find_filter(group_id, keyword), bool(settings.get("file_secure"))))
+    return [m for m in sent if m]
