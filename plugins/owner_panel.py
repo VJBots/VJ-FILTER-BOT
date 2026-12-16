@@ -8,6 +8,7 @@ import sys
 from datetime import datetime
 from urllib.parse import urlsplit
 
+import aiohttp
 from pymongo import MongoClient
 from pyrogram import Client, enums, filters
 from pyrogram.errors import MessageNotModified
@@ -35,23 +36,35 @@ GROUPS = {
     "Payments": "PAYMENT_QR:text PAYMENT_TEXT:text REFERAL_COUNT:int REFERAL_PREMEIUM_TIME:reward",
     "Links": "URL:text VERIFY_SHORTLINK_URL:text VERIFY_SHORTLINK_API:secret VERIFY_TUTORIAL:text VERIFY_TIME:duration "
              "SHORTLINK_URL:text SHORTLINK_API:secret TUTORIAL:text TMDB_API_KEY:secret",
-    "Advanced": "API_ID:int API_HASH:secret SESSION:text DATABASE_NAME:text COLLECTION_NAME:text DB_LIMIT_MB:int "
+    "Advanced": "BOT_TOKEN:token API_ID:int API_HASH:secret SESSION:text DATABASE_NAME:text COLLECTION_NAME:text DB_LIMIT_MB:int "
                 "CACHE_TIME:int MAX_B_TN:int MAX_LIST_ELM:int PORT:int SLEEP_THRESHOLD:int PING_INTERVAL:int",
 }
 GROUPS = {group: dict(item.split(":") for item in text.split()) for group, text in GROUPS.items()}
 KINDS = {name: kind for names in GROUPS.values() for name, kind in names.items()}
 # the two settings are read by different parsers, which accept different units
+SECRET_KINDS = ("secret", "token")  # never shown, and the message that carried them is deleted
 DURATIONS = {"duration": r"[1-9]\d*(min|m|hours?|h|days?|d)", "reward": r"[1-9]\d*(min|hour|day|month|year)"}
 DB_KINDS = {"main": "DATABASE_URIS", "file": "FILE_DB_URIS"}
 owner = filters.private & filters.user(info.OWNER_ID)
 
 
+def running(name):
+    """The value the bot uses right now (including the built-in default), as text."""
+    value = getattr(info, name, None)
+    if isinstance(value, (list, tuple)):
+        value = " ".join(str(v) for v in value)
+    return "" if value is None else str(value)
+
+
 def current(name):
-    """The value that will be used after a restart."""
+    """The value that will be used after a restart: saved here, else env / config.py, else the built-in default."""
     values = panel_store.saved()
     if name in values:
         return values[name]
-    return panel_store.base.get(name)
+    value = panel_store.base.get(name)
+    if value is None or str(value).strip() == "":
+        return running(name)
+    return value
 
 
 def is_on(name):
@@ -66,6 +79,8 @@ def check(kind, text):
     text = text.strip()
     if text.lower() == "none":
         return ""
+    if kind == "token" and not re.fullmatch(r"\d{6,}:[\w-]{30,}", text):
+        raise ValueError("that is not a bot token (it looks like 123456:ABC-DEF...)")
     if kind == "int":
         return str(int(text))
     if kind == "id":
@@ -99,14 +114,18 @@ def group_page(group):
         else:
             buttons.append(Button(name, callback_data=f"pnl:v:{name}", style=enums.ButtonStyle.PRIMARY))
     rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
-    return f"<b>{group}</b>", Markup(rows + [back()])
+    text = f"<b>{group}</b>"
+    pending = [n for n, k in GROUPS[group].items() if k == "bool" and is_on(n) != bool(getattr(info, n, False))]
+    if pending:
+        text += "\n\n🔄 Waiting for a restart: " + ", ".join(f"<code>{n}</code>" for n in pending)
+    return text, Markup(rows + [back()])
 
 
 def value_page(name):
     value = current(name)
     if value is None or value == "":
         shown = "default / empty"
-    elif KINDS[name] == "secret":
+    elif KINDS[name] in SECRET_KINDS:
         shown = "•••• (hidden)"
     else:
         shown = str(value)[:1000]
@@ -166,6 +185,24 @@ def ping(url):
         client.close()
 
 
+async def bot_username(token):
+    """The username of the bot this token belongs to; ValueError when Telegram does not accept it."""
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as http:
+            async with http.get(f"https://api.telegram.org/bot{token}/getMe") as response:
+                data = await response.json()
+    except Exception as e:
+        raise ValueError(f"could not reach Telegram to check the token ({type(e).__name__})")
+    if not data.get("ok"):
+        raise ValueError("Telegram does not accept this token")
+    return data["result"].get("username", "?")
+
+
+async def save(name, value):
+    """panel_store.change talks to MongoDB, so it runs in a thread and never freezes the bot."""
+    await asyncio.to_thread(panel_store.change, name, value)
+
+
 async def ask_owner(client, chat_id, text):
     try:
         reply = await client.ask(chat_id, text + "\n\n/cancel to stop.", timeout=180, user_id=info.OWNER_ID)
@@ -209,10 +246,10 @@ async def panel_buttons(client, query):
             page = value_page(args[0])
         elif action == "t":
             name = args[0]
-            panel_store.change(name, "False" if is_on(name) else "True")
+            await save(name, "False" if is_on(name) else "True")
             page = group_page("Features")
         elif action == "r":
-            panel_store.change(args[0], None)
+            await save(args[0], None)
             page = value_page(args[0])
         elif action == "e":
             name = args[0]
@@ -222,13 +259,16 @@ async def panel_buttons(client, query):
             if reply:
                 try:
                     value = check(KINDS[name], reply.text)
-                    if not value and name in ("API_ID", "API_HASH", "LOG_CHANNEL", "CHANNELS", "ADMINS", "OWNER_ID"):
+                    if not value and name in ("API_ID", "API_HASH", "BOT_TOKEN", "LOG_CHANNEL", "CHANNELS", "ADMINS", "OWNER_ID"):
                         raise ValueError("this one is required")
-                    panel_store.change(name, value)
-                    await reply.reply_text(f"✅ <code>{name}</code> saved. Restart to apply.")
+                    note = ""
+                    if KINDS[name] == "token":
+                        note = f" (bot @{await bot_username(value)})"
+                    await save(name, value)
+                    await reply.reply_text(f"✅ <code>{name}</code> saved{note}. Restart to apply.")
                 except ValueError as e:
                     await reply.reply_text(f"❌ Not saved: {html.escape(str(e))}")
-                if KINDS[name] == "secret":
+                if KINDS[name] in SECRET_KINDS:
                     await forget(reply)
                 text, markup = value_page(name)
                 await client.send_message(chat_id, text, reply_markup=markup)
@@ -249,7 +289,7 @@ async def panel_buttons(client, query):
                 else:
                     try:
                         await asyncio.to_thread(ping, url)
-                        panel_store.change(key, f"{panel_store.saved().get(key, '')} {url}".strip())
+                        await save(key, f"{panel_store.saved().get(key, '')} {url}".strip())
                         result = "✅ Database added. Restart to apply."
                     except Exception as e:  # the message of a connection error can contain the URL
                         result = f"❌ Could not connect ({type(e).__name__}). Not saved."
@@ -262,7 +302,7 @@ async def panel_buttons(client, query):
             extra = panel_store.split_urls(panel_store.saved().get(key))
             if int(args[1]) < len(extra):
                 extra.pop(int(args[1]))
-                panel_store.change(key, " ".join(extra) or None)
+                await save(key, " ".join(extra) or None)
             page = db_page()
         elif action == "stats":
             await query.answer("Loading…")

@@ -240,7 +240,7 @@ async def pm_text(bot, message):
     content = message.text
     if not PM_SEARCH or content.startswith("#") or not searchable(content):
         return
-    reply_msg = await message.reply_text(f"<b><i>Searching For {html.escape(content)} 🔍</i></b>", quote=True)
+    reply_msg = await message.reply_text(f"<b><i>Searching For {html.escape(content)} 🔍</i></b>")
     await auto_filter(bot, content, message, reply_msg, True)
 
 
