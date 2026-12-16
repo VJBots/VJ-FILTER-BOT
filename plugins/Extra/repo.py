@@ -7,7 +7,7 @@ from html import escape
 from kurigram_compat import NO_PREVIEW
 from pyrogram import Client, filters
 
-from info import CHNL_LNK
+from info import UPDATES_CHANNEL_LINK
 from plugins.Extra.utils import http, arg_or_reply
 
 
@@ -30,7 +30,7 @@ async def git(bot, message):
     text = "".join(f"<b>{label} :</b> <i>{escape(str(repo.get(key)))}</i>\n\n" for label, key in (
         ("Name", "name"), ("Full Name", "full_name"), ("Link", "html_url"),
         ("Fork Count", "forks_count"), ("Open Issues", "open_issues")))
-    text += f"<b>Powered by : {CHNL_LNK}</b>\n\n"
+    text += f"<b>Powered by : {UPDATES_CHANNEL_LINK}</b>\n\n"
     for label, key in (("Description", "description"), ("Language", "language"),
                        ("Size", "size"), ("Created At", "created_at")):
         if repo.get(key):

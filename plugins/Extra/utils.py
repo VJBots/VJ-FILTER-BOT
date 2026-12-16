@@ -4,7 +4,6 @@
 
 """Shared helpers for the Extra plugins: HTTP session, asking the user, progress bar."""
 
-import asyncio
 import logging
 import time
 

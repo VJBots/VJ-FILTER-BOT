@@ -14,14 +14,13 @@ from pyrogram import Client, filters
 from pyrogram.errors import FloodWait
 from pyrogram.types import ChatJoinRequest
 
+import fsub
 from bg import spawn
-from database.join_reqs import JoinReqs
 from database.users_chats_db import db
-from info import AUTO_APPROVE_MODE, AUTH_CHANNEL, CHNL_LNK, REQUEST_TO_JOIN_MODE, TRY_AGAIN_BTN
+from info import AUTO_APPROVE_MODE, UPDATES_CHANNEL_LINK
 from plugins.Extra.utils import ensure_user
 
 logger = logging.getLogger(__name__)
-join_db = JoinReqs()  # one client for the whole run, not one per request
 
 
 async def approve(client, request):
@@ -36,16 +35,16 @@ async def approve(client, request):
         return logger.warning("Could not approve %s in %s: %s", user.id, chat.id, e)
     await ensure_user(user)
     try:
-        await client.send_message(user.id, f"<b>ʜᴇʟʟᴏ {user.mention} 👋,\n\nʏᴏᴜʀ ʀᴇǫᴜᴇsᴛ ᴛᴏ ᴊᴏɪɴ {chat.title} ɪs ᴀᴘᴘʀᴏᴠᴇᴅ.\n\nᴘᴏᴡᴇʀᴇᴅ ʙʏ - {CHNL_LNK}</b>")
+        await client.send_message(user.id, f"<b>ʜᴇʟʟᴏ {user.mention} 👋,\n\nʏᴏᴜʀ ʀᴇǫᴜᴇsᴛ ᴛᴏ ᴊᴏɪɴ {chat.title} ɪs ᴀᴘᴘʀᴏᴠᴇᴅ.\n\nᴘᴏᴡᴇʀᴇᴅ ʙʏ - {UPDATES_CHANNEL_LINK}</b>")
     except Exception:
         pass  # user never started the bot, or blocked it
 
 
 async def deliver_pending(client, request):
     user = request.from_user
-    await join_db.add_user(user_id=user.id, first_name=user.first_name, username=user.username, date=request.date)
-    if TRY_AGAIN_BTN:
-        return
+    await fsub.add_request(request.chat.id, user.id)
+    if await fsub.missing(client, user.id):
+        return   # other chats are still left
     await ensure_user(user)
     data = await db.get_msg_command(user.id)
     if not data:
@@ -61,8 +60,9 @@ async def deliver_pending(client, request):
 @Client.on_chat_join_request(filters.group | filters.channel)
 async def auto_approve(client, request: ChatJoinRequest):
     # background tasks: a burst of join requests never blocks other commands
-    if request.chat.id != AUTH_CHANNEL:
+    mode = (await fsub.chats()).get(request.chat.id)
+    if mode is None:
         if AUTO_APPROVE_MODE:
             spawn(approve(client, request))
-    elif REQUEST_TO_JOIN_MODE and join_db.isActive():
+    elif mode == "request":
         spawn(deliver_pending(client, request))
