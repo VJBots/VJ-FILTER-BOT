@@ -98,8 +98,8 @@ def group_page(group):
         if kind == "bool":
             on = is_on(name)
             rows.append([Button(f"{title}: {'ON' if on else 'OFF'}", callback_data=f"pnl:t:{name}",
-                                style=enums.ButtonStyle.SUCCESS if on else enums.ButtonStyle.DANGER),
-                         Button("ℹ️ Info", callback_data=f"pnl:v:{name}")])
+                                style=enums.ButtonStyle.SUCCESS if on else enums.ButtonStyle.DANGER)])
+            rows.append([Button("ℹ️ Info", callback_data=f"pnl:v:{name}")])  # own row so the title is never cut
         else:
             state = "Set" if str(current(name)).strip() else "Empty"
             rows.append([Button(f"{title}: {state}", callback_data=f"pnl:v:{name}", style=enums.ButtonStyle.PRIMARY)])
