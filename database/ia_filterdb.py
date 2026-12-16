@@ -199,7 +199,7 @@ def build_regex(query):
     if len(words) == 1:
         pattern = r'(\b|[\s\.\+\-_])' + re.escape(words[0]) + r'(\b|[\s\.\+\-_]|$)'
     else:
-        pattern = (r'.*' + SEPARATOR).join(re.escape(w) for w in words)
+        pattern = r'(?<![a-z0-9])' + (r'.*' + SEPARATOR).join(re.escape(w) for w in words)
     return re.compile(pattern, flags=re.IGNORECASE)
 
 
