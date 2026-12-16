@@ -135,6 +135,15 @@ def button_style(text, data):
     return enums.ButtonStyle.PRIMARY
 
 
+def keep_plain(data, text):
+    """Buttons that stay as written: file names, filter values (Hindi, Season 1, 720p ...) and font samples."""
+    if data.startswith(("file#", "filep#", "style+", "nxt")):
+        return True
+    if data.startswith("x#"):
+        return data.split("#")[2] not in ("all", "keep")
+    return data.startswith("m#") and text.startswith("✅")  # a filter button showing the picked value
+
+
 _original_write = types.InlineKeyboardButton.write
 
 
@@ -144,7 +153,7 @@ def _styled_write(self, *args, **kwargs):
         button.style = button_style(button.text, button.callback_data)
     data = button.callback_data
     data = data.decode(errors="ignore") if isinstance(data, bytes) else (data or "")
-    if not data.startswith(("file#", "filep#")):  # file name buttons keep the name exactly as saved
+    if not keep_plain(data, button.text):
         button.text = small_caps(button.text)
     return _original_write(button, *args, **kwargs)
 
