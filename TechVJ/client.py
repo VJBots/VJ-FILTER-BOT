@@ -91,8 +91,8 @@ class TechVJXBot(BotClient):
         """
         current = offset
         while True:
-            new_diff = min(200, limit - current)
-            if new_diff <= 0:
+            new_diff = min(199, limit - current)  # range below is inclusive: 200 ids at most
+            if new_diff < 0:
                 return
             messages = await self.get_messages(chat_id, list(range(current, current+new_diff+1)))
             for message in messages:
