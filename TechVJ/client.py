@@ -9,8 +9,12 @@
 """
 
 import asyncio
+import glob
+import hashlib
 import logging
+import sys
 from os import environ
+from pathlib import Path
 from typing import AsyncGenerator, Dict, Optional, Union
 
 from pyrogram import Client, types
@@ -18,6 +22,26 @@ from pyrogram import Client, types
 from kurigram_compat import BotClient
 from info import SESSION, API_ID, API_HASH, BOT_TOKEN, SLEEP_THRESHOLD
 from utils import temp
+
+
+def _forget_old_login():
+    """A saved session keeps the OLD bot logged in. When the token was changed (for example in the owner
+    panel) the session file is deleted once, so the bot logs in again with the new token."""
+    folder = Path(sys.argv[0]).parent
+    marker = folder / f"{SESSION}.token"
+    digest = hashlib.sha256(BOT_TOKEN.encode()).hexdigest()
+    try:
+        old = marker.read_text().strip() if marker.exists() else None
+        if old and old != digest:
+            for path in glob.glob(str(folder / f"{SESSION}.session*")):
+                Path(path).unlink(missing_ok=True)
+        if old != digest:
+            marker.write_text(digest)
+    except OSError as e:
+        logging.getLogger(__name__).warning("Could not check the bot token session: %s", e)
+
+
+_forget_old_login()
 
 
 class TechVJXBot(BotClient):
