@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ name if not error else error }} · VJ Filter Bot</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--text:#15171c;--muted:#646b78;--line:#e2e4e9;--accent:#2563eb;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1014;--card:#171a21;--text:#eef0f4;--muted:#9aa2b1;--line:#2a2f3a;--accent:#3b82f6}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:860px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+video{display:block;width:100%;max-height:70vh;background:#000}
+audio{display:block;width:calc(100% - 40px);margin:20px 20px 0}
+.body{padding:20px}
+h1{margin:0;font-size:18px;overflow-wrap:anywhere}
+p{margin:6px 0 0;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{flex:1 1 160px;min-height:46px;display:grid;place-items:center;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-weight:600;font-size:15px;text-decoration:none;cursor:pointer}
+.btn.main{background:var(--accent);border-color:var(--accent);color:#fff}
+#warn{color:#d97706}
+</style>
+</head>
+<body>
+<main>
+<header style="display:flex;align-items:center;gap:10px;padding:12px 16px;font-weight:700"><img src="https://i.ibb.co/dJ0gpJf1/photo-2025-06-16-12-07-05-7516517596376596504.jpg" alt="" width="36" height="36" style="border-radius:8px">VJ Filter Bot</header>
+{% if error %}
+  <div class="body">
+    <h1>{{ error }} · {{ message }}</h1>
+    <p>Go back to the bot and tap <b>Stream / Download</b> again for a fresh link.</p>
+  </div>
+{% else %}
+  {% if kind != "file" %}<{{ kind }} id="player" controls playsinline preload="metadata" src="{{ stream }}"></{{ kind }}>{% endif %}
+  <div class="body">
+    <h1>{{ name }}</h1>
+    <p>{{ size }}</p>
+    <p id="warn" role="alert" hidden>Your browser can't play this format. Download it or open it in a player app.</p>
+    <div class="actions">
+      <a class="btn main" id="download" href="{{ download }}" download>Download</a>
+      {% if kind != "file" %}<a class="btn" id="open" hidden>Open in player app</a>{% endif %}
+      <button class="btn" type="button" id="copy">Copy link</button>
+    </div>
+  </div>
+<script>
+(function () {
+  var link = document.getElementById('download').href;
+  var copy = document.getElementById('copy');
+  copy.onclick = function () {
+    function manual() { window.prompt('Copy this link', link); }
+    if (!navigator.clipboard) return manual();
+    navigator.clipboard.writeText(link).then(function () { copy.textContent = 'Copied'; }, manual);
+  };
+  var player = document.getElementById('player');
+  if (!player) return;
+  function warn() { document.getElementById('warn').hidden = false; }
+  player.addEventListener('error', warn);
+  if (player.error) warn();
+  var open = document.getElementById('open'), ua = navigator.userAgent;
+  if (/Android/i.test(ua)) {
+    var u = new URL(link);
+    open.href = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=' + u.protocol.slice(0, -1) +
+                ';action=android.intent.action.VIEW;type={{ kind }}/*;end';
+  } else if (/iPad|iPhone|iPod/.test(ua)) {
+    open.href = 'vlc-x-callback://x-callback-url/stream?url=' + encodeURIComponent(link);
+  } else {
+    open.href = 'vlc://' + link;
+  }
+  open.hidden = false;
+})();
+</script>
+{% endif %}
+</main>
+</body>
+</html>
