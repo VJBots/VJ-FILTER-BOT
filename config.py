@@ -5,15 +5,44 @@
 #
 #   WARNING: these are secrets. Keep your GitHub repo PRIVATE, or
 #   leave this file empty and set environment variables on your host.
-#
-#   REQUIRED: API_ID, API_HASH, BOT_TOKEN, ADMINS, LOG_CHANNEL,
-#             FILE_CHANNELS, DATABASE_URIS, FILE_DB_URIS
 # ============================================================
 
-# ---------- Databases (required) ----------
-# One MongoDB URL, or several separated with spaces.
+
+# ************************************************************
+#   REQUIRED - fill all of these
+# ************************************************************
+
+# API ID: Number from my.telegram.org.
+API_ID = ''
+
+# API hash: Secret key from my.telegram.org.
+API_HASH = ''
+
+# Bot token: Token from @BotFather. A wrong one stops the bot.
+BOT_TOKEN = ''
+
+# Admin IDs: Users with admin commands. Separate several with spaces.
+# Example: 123456789 987654321
+ADMINS = ''
+
+# Log channel: All logs come here: new users and groups, /request, index
+# requests and missing files. Bot must be admin.
+# Example: -1001234567890
+LOG_CHANNEL = ''
+
+# File channels: Files posted here are saved to the database. Bot must
+# be admin.
+# Example: -1001234567890
+FILE_CHANNELS = ''
+
+# Databases: One MongoDB URL, or several separated with spaces.
 DATABASE_URIS = ''   # users, groups, settings, filters, premium
 FILE_DB_URIS = ''    # indexed files
+
+
+# ************************************************************
+#   OPTIONAL - everything below can be left as it is
+# ************************************************************
 
 # ---------- Search ----------
 # Auto filter: Bot replies with matching files when someone types a
@@ -181,24 +210,10 @@ REFERRAL_PREMIUM_TIME = '1month'
 # Example: 123456789
 OWNER_ID = ''
 
-# Admin IDs: Users with admin commands. Separate several with spaces.
-# Example: 123456789 987654321
-ADMINS = ''
-
 # Inline search users: If filled, only these users and admins can use
 # inline search. Empty: everyone.
 # Example: 123456789
 AUTH_USERS = ''
-
-# Log channel: All logs come here: new users and groups, /request, index
-# requests and missing files. Bot must be admin.
-# Example: -1001234567890
-LOG_CHANNEL = ''
-
-# File channels: Files posted here are saved to the database. Bot must
-# be admin.
-# Example: -1001234567890
-FILE_CHANNELS = ''
 
 # File store channels: Channels used by the /batch file store.
 # Example: -1001234567890
@@ -255,15 +270,6 @@ TMDB_TEMPLATE = ''
 
 
 # ---------- Advanced ----------
-# Bot token: Token from @BotFather. A wrong one stops the bot.
-BOT_TOKEN = ''
-
-# API ID: Number from my.telegram.org.
-API_ID = ''
-
-# API hash: Secret key from my.telegram.org.
-API_HASH = ''
-
 # Session name: Name of the bot's login session. Normally leave as is.
 # Example: TechVJBot
 SESSION = ''
