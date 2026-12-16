@@ -28,11 +28,15 @@ logger.setLevel(logging.ERROR)
 lock = asyncio.Lock()
 
 BUTTON = {}
-BUTTONS = Capped()
+CHOSEN = Capped()          # key -> buttons the user picked
+SCANNED = Capped(200)      # key -> [(file, tags)]
+SCAN_LIMIT = 1000
+LABELS = {"lang": "Language", "quality": "Quality", "season": "Season", "episode": "Episode", "year": "Year"}
 FRESH = Capped()
 SPELL_CHECK = Capped()
 REQUEST_LINK = {}
 POSTERS = Capped(1000)
+from file_tags import matches, parse, split_query
 temp.GETALL, temp.SHORT = Capped(), Capped(50000)  # bounded, so memory stays flat
 
 
@@ -152,14 +156,16 @@ def start_markup(user_id=None):
 def result_keyboard(settings, key, req, files, total, offset=0, n_offset="", back=None, pager=True):
     """The one place that draws search result buttons (used by every filter and page)."""
     pre = 'filep' if settings['file_secure'] else 'file'
-    rows = [
-        [InlineKeyboardButton("𝐒𝐞𝐧𝐝 𝐀𝐥𝐥", callback_data=f"sendfiles#{key}"),
-         InlineKeyboardButton("Languages", callback_data=f"languages#{key}"),
-         InlineKeyboardButton("Years", callback_data=f"years#{key}")],
-        [InlineKeyboardButton("Quality", callback_data=f"qualities#{key}"),
-         InlineKeyboardButton("Episodes", callback_data=f"episodes#{key}"),
-         InlineKeyboardButton("Seasons", callback_data=f"seasons#{key}")],
-    ]
+    rows = [[InlineKeyboardButton("𝐒𝐞𝐧𝐝 𝐀𝐥𝐥", callback_data=f"sendfiles#{key}")]]
+    chosen = CHOSEN.get(key) or {}
+    menu = []
+    for dim, label in LABELS.items():
+        if dim == "episode" and "season" not in chosen and available(key, "season"):
+            continue   # pick the season first
+        if dim in chosen or available(key, dim):
+            text = f"✅ {shown(dim, chosen[dim])}" if dim in chosen else label
+            menu.append(InlineKeyboardButton(text, callback_data=f"m#{dim}#{key}"))
+    rows += [menu[i:i + 3] for i in range(0, len(menu), 3)]
     if settings['button']:
         rows += [[InlineKeyboardButton(f"[{get_size(f['file_size'])}] {clean_name(f['file_name'])}",
                                        callback_data=f"{pre}#{f['file_id']}")] for f in files]
@@ -287,11 +293,11 @@ async def next_page(bot, query):
     if int(req) not in [query.from_user.id, 0]:
         return await query.answer(script.ALRT_TXT.format(query.from_user.first_name), show_alert=True)
     offset = int(offset) if offset.isdigit() else 0
-    search = BUTTONS.get(key) or FRESH.get(key)
+    search = FRESH.get(key)
     if not search:
         return await expired(query)
     settings = await get_settings(query.message.chat.id)
-    files, n_offset, total = await get_search_results(query.message.chat.id, search, offset=offset, max_results=per_page(settings), filter=True)
+    files, n_offset, total = await page_of(query.message.chat.id, key, search, settings, offset)
     if not files:
         return await query.answer("📭 No more files.")
     await show_results(query, key, search, settings, files, total, started, offset=offset, n_offset=n_offset)
@@ -327,30 +333,65 @@ async def advantage_spoll_choker(bot, query):
         delete_later(10, await query.message.edit(script.MVE_NT_FND))
 
 
-MENUS = {  # name: (values, buttons per row, heading, filter prefix)
-    "years": (YEARS, 4, "sᴇʟᴇᴄᴛ ʏᴏᴜʀ ʏᴇᴀʀ", "fy"),
-    "episodes": (EPISODES, 4, "sᴇʟᴇᴄᴛ ʏᴏᴜʀ ᴇᴘɪsᴏᴅᴇ", "fe"),
-    "languages": (LANGUAGES, 2, "👇 𝖲𝖾𝗅𝖾𝖼𝗍 𝖸𝗈𝗎𝗋 𝖫𝖺𝗇𝗀𝗎𝖺𝗀𝖾𝗌 👇", "fl"),
-    "seasons": (SEASONS, 2, "👇 𝖲𝖾𝗅𝖾𝖼𝗍 Season 👇", "fs"),
-    "qualities": (QUALITIES, 2, "⇊ ꜱᴇʟᴇᴄᴛ ʏᴏᴜʀ ǫᴜᴀʟɪᴛʏ ⇊", "fl"),
-}
+NO_FILES = "🚫 𝗡𝗼 𝗙𝗶𝗹𝗲 𝗪𝗲𝗿𝗲 𝗙𝗼𝘂𝗻𝗱 🚫"
 
 
-@Client.on_callback_query(filters.regex(r"^(years|episodes|languages|seasons|qualities)#"))
+def shown(dim, value):
+    if value == "pack":
+        return "📦 Complete / Combined"
+    return {"season": "Season {}", "episode": "Episode {}"}.get(dim, "{}").format(value)
+
+
+def available(key, dim):
+    """Values of one button that still give results with the other choices."""
+    others = {d: v for d, v in (CHOSEN.get(key) or {}).items() if d != dim}
+    if dim == "season":
+        others.pop("episode", None)
+    found, pack = set(), False
+    for _, tags in SCANNED.get(key) or []:
+        if matches(tags, others):
+            found |= tags["covers" if dim == "episode" else dim]
+            pack = pack or tags["pack"]
+    values = sorted(found, key=(lambda q: int(q[:-1])) if dim == "quality" else None)
+    return values + ["pack"] if dim == "episode" and pack else values
+
+
+async def scan(chat_id, key, search):
+    """Read the tags of every matching file (up to SCAN_LIMIT)."""
+    files, _, _ = await get_search_results(chat_id, search, max_results=SCAN_LIMIT, filter=True)
+    SCANNED[key] = [(f, parse(f["file_name"], search)) for f in files]
+
+
+async def page_of(chat_id, key, search, settings, offset=0):
+    """One page of results with the chosen buttons applied: (files, next_offset, total)."""
+    size, chosen = per_page(settings), CHOSEN.get(key)
+    if not chosen:
+        return await get_search_results(chat_id, search, offset=offset, max_results=size, filter=True)
+    if key not in SCANNED:
+        await scan(chat_id, key, search)
+    found = [(f, t) for f, t in SCANNED[key] if matches(t, chosen)]
+    if "season" in chosen:   # episodes in order
+        found.sort(key=lambda x: min(x[1]["covers"], default=999))
+    files = [f for f, _ in found]
+    return files[offset:offset + size], (offset + size if offset + size < len(files) else ""), len(files)
+
+
+@Client.on_callback_query(filters.regex(r"^m#"))
 async def menu_cb_handler(client: Client, query: CallbackQuery):
     if not await is_owner(query):
         return
-    name, key = query.data.split("#")
-    if key not in FRESH:
+    _, dim, key = query.data.split("#")
+    search = FRESH.get(key)
+    if not search:
         return await expired(query)
-    values, width, heading, prefix = MENUS[name]
-    buttons = [InlineKeyboardButton(v.title(), callback_data=f"{prefix}#{v.lower()}#{key}") for v in values]
-    back = f"next_{query.from_user.id}_{key}_0" if name == "seasons" else f"{prefix}#homepage#{key}"
-    if name == "seasons":
-        BUTTONS.pop(key, None)
-    rows = [[InlineKeyboardButton(heading, callback_data="ident")]]
-    rows += [buttons[i:i + width] for i in range(0, len(buttons), width)]
-    rows.append([InlineKeyboardButton("↭ ʙᴀᴄᴋ ᴛᴏ ʜᴏᴍᴇ ↭", callback_data=back)])
+    if key not in SCANNED:
+        await scan(query.message.chat.id, key, search)
+    buttons = [InlineKeyboardButton(shown(dim, v), callback_data=f"x#{dim}#{v}#{key}") for v in available(key, dim)]
+    width = 2 if dim in ("lang", "season") else 3
+    rows = [[InlineKeyboardButton(f"👇 Select {LABELS[dim]} 👇", callback_data="ident")]]
+    rows += [buttons[i:i + width] for i in range(0, len(buttons), width)][:30]
+    rows.append([InlineKeyboardButton("✖️ All", callback_data=f"x#{dim}#all#{key}"),
+                 InlineKeyboardButton("↭ Back", callback_data=f"x#{dim}#keep#{key}")])
     try:
         await query.edit_message_reply_markup(reply_markup=InlineKeyboardMarkup(rows))
     except MessageNotModified:
@@ -358,61 +399,29 @@ async def menu_cb_handler(client: Client, query: CallbackQuery):
     await query.answer()
 
 
-NO_FILES = "🚫 𝗡𝗼 𝗙𝗶𝗹𝗲 𝗪𝗲𝗿𝗲 𝗙𝗼𝘂𝗻𝗱 🚫"
-
-
-@Client.on_callback_query(filters.regex(r"^f[yel]#"))
+@Client.on_callback_query(filters.regex(r"^x#"))
 async def filter_cb_handler(client: Client, query: CallbackQuery):
-    """Year, episode, language and quality filters."""
     started = time.monotonic()
     if not await is_owner(query):
         return
-    prefix, value, key = query.data.split("#")
+    _, dim, value, key = query.data.split("#")
     search = FRESH.get(key)
     if not search:
         return await expired(query)
-    if value != "homepage":
-        if prefix == "fy":  # a second year must replace the first, not be added to it
-            search = " ".join(re.sub(r"\b(?:19|20)\d{2}\b", " ", search).split())
-        elif prefix == "fe":
-            search = " ".join(re.sub(r"\be\d{2,3}\b", " ", search, flags=re.I).split())
-        if not re.search(rf"(?<![a-z0-9]){re.escape(value)}(?![a-z0-9])", search, re.I):
-            search = f"{search} {value}"
-    BUTTONS[key] = search
+    chosen = dict(CHOSEN.get(key) or {})
+    if value != "keep":
+        chosen.pop(dim, None)
+        if dim == "season":
+            chosen.pop("episode", None)
+        if value != "all":
+            chosen[dim] = int(value) if dim in ("season", "episode") and value != "pack" else value
+    CHOSEN[key] = chosen
     chat_id = query.message.chat.id
     settings = await get_settings(chat_id)
-    files, n_offset, total = await get_search_results(chat_id, search, max_results=per_page(settings), filter=True)
+    files, n_offset, total = await page_of(chat_id, key, search, settings)
     if not files:
         return await query.answer(NO_FILES, show_alert=True)
-    back = None if value == "homepage" else f"{prefix}#homepage#{key}"
-    await show_results(query, key, search, settings, files, total, started, n_offset=n_offset, back=back)
-    await query.answer()
-
-
-@Client.on_callback_query(filters.regex(r"^fs#"))
-async def filter_seasons_cb_handler(client: Client, query: CallbackQuery):
-    started = time.monotonic()
-    if not await is_owner(query):
-        return
-    _, season, key = query.data.split("#")
-    base = FRESH.get(key)
-    if not base:
-        return await expired(query)
-    base = " ".join(re.sub(r"\b(s\d{1,2}|season \d{1,2})\b", "", base).split())
-    number = int(season.split()[-1])
-    terms = (f"season {number}", f"s{number:02d}", f"season {number:02d}")
-    chat_id = query.message.chat.id
-    results = await asyncio.gather(*(get_search_results(chat_id, f"{base} {t}", max_results=10, filter=True) for t in terms))
-    files = {}
-    for term, (found, _, _) in zip(terms, results):
-        for file in found:
-            if re.search(rf"(?<![a-z0-9]){re.escape(term)}(?!\d)", file["file_name"], re.IGNORECASE):  # season 1 is not season 10
-                files[file["file_id"]] = file
-    if not files:
-        return await query.answer(NO_FILES, show_alert=True)
-    settings = await get_settings(chat_id)
-    await show_results(query, key, f"{base} {season}", settings, list(files.values()), len(files), started,
-                       pager=False, back=f"next_{query.from_user.id}_{key}_0")
+    await show_results(query, key, search, settings, files, total, started, n_offset=n_offset)
     await query.answer()
 
 
@@ -1014,7 +1023,7 @@ async def auto_filter(client, name, msg, reply_msg, ai_search, spoll=False, sett
         if not searchable(message.text):
             return await reply_msg.delete()
         settings = settings or await get_settings(message.chat.id)
-        files, offset, total = [], "", 0
+        files, offset, total, wanted = [], "", 0, {}
         # Filler words are also real title words ("New York", "Find Me", "Horror Story"), so when the
         # cleaned query finds nothing the plain text is tried before giving up.
         tried = []
@@ -1022,6 +1031,7 @@ async def auto_filter(client, name, msg, reply_msg, ai_search, spoll=False, sett
             if not search or search in tried:
                 continue
             tried.append(search)
+            search, wanted = split_query(search)
             files, offset, total = await get_search_results(message.chat.id, search, max_results=per_page(settings), filter=True)
             if files:
                 break
@@ -1036,11 +1046,17 @@ async def auto_filter(client, name, msg, reply_msg, ai_search, spoll=False, sett
     else:
         message = msg.message.reply_to_message  # msg is the callback query
         search, files, offset, total = spoll
+        wanted = {}
         settings = settings or await get_settings(message.chat.id)
     key = f"{message.chat.id}-{message.id}"
     req = message.from_user.id if message.from_user else 0
     FRESH[key] = search
-    BUTTONS.pop(key, None)
+    CHOSEN[key] = {}
+    SCANNED.pop(key, None)
+    await scan(message.chat.id, key, search)
+    if wanted and any(matches(t, wanted) for _, t in SCANNED[key]):
+        CHOSEN[key] = wanted
+        files, offset, total = await page_of(message.chat.id, key, search, settings)
     temp.GETALL[key] = files
     temp.SHORT[req] = message.chat.id
     markup = result_keyboard(settings, key, req, files, total, n_offset=offset)
