@@ -118,7 +118,8 @@ async def caption_and_poster(message, state, settings, seconds):
     if tmdb:
         try:
             values = {**tmdb, 'qurey': html.escape(query), 'message': message, 'remaining_seconds': f"{seconds:.2f}"}
-            return script.TMDB_TEMPLATE_TXT.format_map(values)[:1024], tmdb.get('poster')
+            caption = script.TMDB_TEMPLATE_TXT.format_map(values)
+            return caption, (tmdb.get('poster') if len(caption) <= 1024 else None)
         except Exception as e:
             logger.info("TMDB template failed: %s", e)
     who = message.from_user.mention if message.from_user else "anonymous"
