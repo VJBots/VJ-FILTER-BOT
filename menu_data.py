@@ -5,6 +5,8 @@ command menu: add it to one of the *_COMMANDS lists.
 Each page is shown as a photo caption, so keep it under 1024 characters.
 """
 
+import re
+
 from info import (ADMINS, CLONE_MODE, RENAME_MODE, STREAM_MODE, AUTO_APPROVE_MODE,
                   PREMIUM_MODE, REFERRAL_MODE, PUBLIC_FILE_STORE)
 
@@ -15,9 +17,27 @@ PER_PAGE = 8
 FEATURES = []
 
 
+NUMBERS = {str(i): f"{i}\N{VARIATION SELECTOR-16}\N{COMBINING ENCLOSING KEYCAP}" for i in range(1, 10)}
+
+
+def _style(text):
+    """Commands become '▸ /cmd  ›  what it does', numbered steps get emoji numbers."""
+    lines = []
+    for line in text.split("\n"):
+        m = re.match(r"^(/\S+(?: [^-\n]*?)?) - (.+)$", line)
+        step = re.match(r"^([1-9])\. (.+)$", line)
+        if m:
+            line = f"▸ {m.group(1)}  ›  {m.group(2)}"
+        elif step:
+            line = f"{NUMBERS[step.group(1)]} {step.group(2)}"
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def _add(key, label, summary, text, enabled=True, switch="", admin=False):
+    text = _style(text)
     if not enabled:
-        text += f"\n\n⚠️ <i>Switched off right now. The owner can set {switch}=True to use it.</i>"
+        text += f"\n\n<blockquote>⚠️ Switched off right now. The owner can set <code>{switch}=True</code> to use it.</blockquote>"
     FEATURES.append({"id": key, "label": label, "summary": summary, "text": text, "admin": admin})
 
 
@@ -83,13 +103,15 @@ Send in your group:
 
 _add("earn", "💰 Earn money", "shortlinks for your group", """Earn from a link shortener when members of your group open files.
 
-Send in your group:
+<b>Send these in your group</b>
 /shortlink site api_key - connect your shortener
-/setshortlinkon - turn on
-/setshortlinkoff - turn off
+/setshortlinkon - turn it on
+/setshortlinkoff - turn it off
 /shortlink_info - see what is set
 /set_tutorial link - add a how-to-download video
-/remove_tutorial - remove it""")
+/remove_tutorial - remove it
+
+<blockquote>💡 The more members your group has, the more you earn.</blockquote>""")
 
 _add("request", "🙋 Request", "ask for a missing movie", """Can't find something? Send this in the support group:
 
@@ -216,7 +238,7 @@ _add("a_server", "🖥 Server", "logs, premium, restart", """/logs - recent erro
 /purgerequests - clear them""", admin=True)
 
 
-HOME_TEXT = "<b>All features</b>\nTap a button to learn how it works.\n"
+HOME_TEXT = "<b>📚 All Features</b>\n<blockquote>Tap a button to learn how it works 👇</blockquote>\n"
 
 
 # (command, description) - shown in Telegram's "/" menu

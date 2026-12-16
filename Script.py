@@ -2,50 +2,65 @@
 # Subscribe YouTube Channel For Amazing Bot @Tech_VJ
 # Ask Doubt on telegram @KingVJ01
 
+# Every text below is HTML (the bot's default parse mode). Keep the {} / {name} placeholders as they are:
+# the code fills them in. Texts shown as a photo caption must stay under 1024 characters.
+# Pop-up alerts (ALRT_TXT, OLD_ALRT_TXT, TOP_ALRT_MSG, MVE_NT_FND) are plain text: Telegram shows no HTML there.
+
 class script(object):
-    START_TXT = """<b>Hi {}, welcome to VJ Filter Bot.</b>
+    START_TXT = """<b>✨ Welcome, {}!</b>
 
-I'm an auto-filter bot by Tech VJ. Add me to your group and I'll find movies and series the moment a member types a name.
+I'm <b>VJ Filter Bot</b>, your fast movie &amp; series finder 🎬
 
-<blockquote>Earn from shortlinks on every file your group downloads.</blockquote>"""
+<blockquote>🔎 Type any title and I find it instantly
+📂 Millions of files, always ready
+⚡ Quick delivery, clean results</blockquote>
 
-    CLONE_START_TXT = """<b>Hi {}, I'm <a href='https://t.me/{}'>{}</a>.</b>
+<b>➕ Add me to your group</b> and I'll search the moment a member types a name.
 
-Type the name of a movie or series and I'll search for it."""
-    
-    HELP_TXT = """<b>Hi {}, pick a topic below to see what I can do.</b>"""
+💰 <i>Group owners can earn with shortlinks on every download.</i>"""
 
-    ABOUT_TXT = """<b>About VJ Filter Bot</b>
+    CLONE_START_TXT = """<b>👋 Hey {}!</b>
 
-<blockquote>Name: <a href='https://t.me/{}'>{}</a>
-Developer: <a href='{}'>Owner</a>
-Best friend: <a href='tg://settings'>this person</a>
-Library: <a href='https://github.com/kurigram-org/kurigram'>Kurigram</a>
-Language: <a href='https://www.python.org/'>Python 3</a>
-Database: <a href='https://www.mongodb.com/'>MongoDB</a>
-Server: <a href='https://heroku.com'>Heroku</a>
-Version: v2.7.1 (stable)</blockquote>"""
+I'm <a href='https://t.me/{}'>{}</a> 🤖
 
-    CLONE_ABOUT_TXT = """<b>About VJ Filter Bot</b>
+<blockquote>🔎 Send me the name of a movie or series and I'll search for it.</blockquote>"""
 
-<blockquote>Name: {}
-Best friend: <a href='tg://settings'>this person</a>
-Cloned from: <a href='https://t.me/{}'>{}</a>
-Library: <a href='https://github.com/kurigram-org/kurigram'>Kurigram</a>
-Language: <a href='https://www.python.org/'>Python 3</a>
-Database: <a href='https://www.mongodb.com/'>MongoDB</a>
-Version: v2.7.1 (stable)</blockquote>"""
+    HELP_TXT = """<b>📚 Help Center</b>
 
-    CLONE_TXT = """<b>Clone mode</b>
+Hey <b>{}</b>, pick a topic below to see what I can do 👇"""
 
-Make your own copy of this bot with /clone.
+    ABOUT_TXT = """<b>🤖 About VJ Filter Bot</b>
 
-<blockquote>• Broadcast to the users of your clone
-• Millions of files are already indexed, so there's nothing to add</blockquote>"""
+<blockquote>🏷 <b>Name</b> ›  <a href='https://t.me/{}'>{}</a>
+👨‍💻 <b>Developer</b> ›  <a href='{}'>Owner</a>
+💞 <b>Best friend</b> ›  <a href='tg://settings'>this person</a>
+📚 <b>Library</b> ›  <a href='https://github.com/kurigram-org/kurigram'>Kurigram</a>
+🐍 <b>Language</b> ›  <a href='https://www.python.org/'>Python 3</a>
+🗄 <b>Database</b> ›  <a href='https://www.mongodb.com/'>MongoDB</a>
+☁️ <b>Server</b> ›  <a href='https://heroku.com'>Heroku</a>
+🏷 <b>Version</b> ›  v2.7.1 (stable)</blockquote>"""
 
-    REFERRAL_TXT = """<b>🎁 REFER & EARN</b>
+    CLONE_ABOUT_TXT = """<b>🤖 About this bot</b>
 
-Invite friends and get <b>{reward}</b> of premium free.
+<blockquote>🏷 <b>Name</b> ›  {}
+💞 <b>Best friend</b> ›  <a href='tg://settings'>this person</a>
+🧬 <b>Cloned from</b> ›  <a href='https://t.me/{}'>{}</a>
+📚 <b>Library</b> ›  <a href='https://github.com/kurigram-org/kurigram'>Kurigram</a>
+🐍 <b>Language</b> ›  <a href='https://www.python.org/'>Python 3</a>
+🗄 <b>Database</b> ›  <a href='https://www.mongodb.com/'>MongoDB</a>
+🏷 <b>Version</b> ›  v2.7.1 (stable)</blockquote>"""
+
+    CLONE_TXT = """<b>🧬 Clone Mode</b>
+
+Make your very own copy of this bot with /clone
+
+<blockquote>📣 Broadcast to the users of your clone
+📂 Millions of files already indexed, nothing to add
+⚡ Ready in under a minute</blockquote>"""
+
+    REFERRAL_TXT = """<b>🎁 REFER &amp; EARN</b>
+
+Invite friends and get <b>{reward}</b> of premium, free 💎
 
 <b>🔗 Your link</b>
 <code>{link}</code>
@@ -56,341 +71,328 @@ Invite friends and get <b>{reward}</b> of premium free.
 
     VERIFY_TXT = """<b>🔐 VERIFICATION NEEDED</b>
 
-Hey {user}, verify once to unlock your files.
+Hey <b>{user}</b>, verify once to unlock your files 🔓
 
-<blockquote>⏳ Valid for: <b>{time}</b></blockquote>"""
+<blockquote>⏳ Valid for <b>{time}</b></blockquote>"""
 
     VERIFIED_TXT = """<b>✅ VERIFIED</b>
 
-Hey {user}, you're all set.
+Hey <b>{user}</b>, you're all set 🎉
 
 <blockquote>⏳ Access for the next <b>{time}</b></blockquote>"""
 
     MYPLAN_TXT = """<b>💎 YOUR PREMIUM</b>
 
-<blockquote>⏳ Time left: <b>{left}</b>
-📅 Expires: <b>{expiry}</b></blockquote>"""
+<blockquote>⏳ <b>Time left</b> ›  {left}
+📅 <b>Expires</b> ›  {expiry}</blockquote>"""
 
     NOPLAN_TXT = """<b>💤 NO ACTIVE PREMIUM</b>
 
-Pick an option below."""
+Go premium for no verification, no ads and instant files ⚡
+
+Pick an option below 👇"""
 
     TRIAL_TXT = """<b>🎉 TRIAL STARTED</b>
 
-<blockquote>Premium is on for 5 minutes.</blockquote>"""
+<blockquote>💎 Premium is on for <b>5 minutes</b>. Enjoy!</blockquote>"""
 
     TRIAL_USED_TXT = """<b>⚠️ Trial already used</b>
 
-Tap below to see the premium plans."""
+Tap below to see the premium plans 💎"""
 
-    MANUELFILTER_TXT = """<b>Filters</b>
+    MANUELFILTER_TXT = """<b>📝 Filters</b>
 
 A filter is an automatic reply. Set one for a keyword and I'll answer whenever that keyword appears in a message.
 
-<blockquote>• I need admin rights in the chat.
-• Only admins can add filters.
-• Alert buttons are limited to 64 characters.</blockquote>
+<blockquote>🛡 I need admin rights in the chat
+👮 Only admins can add filters
+🔔 Alert buttons are limited to 64 characters</blockquote>
 
-<b>Commands</b>
-/filter - add a filter
-/filters - list the filters in this chat
-/del - delete one filter
-/delall - delete all filters (chat owner only)"""
+<b>⌨️ Commands</b>
+▸ /filter  ›  add a filter
+▸ /filters  ›  list the filters in this chat
+▸ /del  ›  delete one filter
+▸ /delall  ›  delete all filters <i>(chat owner only)</i>"""
 
-    # Don't Remove Credit @VJ_Bots
-# Subscribe YouTube Channel For Amazing Bot @Tech_VJ
-# Ask Doubt on telegram @KingVJ01
-
-    BUTTON_TXT = """<b>Buttons</b>
+    BUTTON_TXT = """<b>🔘 Buttons</b>
 
 I support URL buttons and alert buttons on any media type.
 
-<blockquote>• Telegram needs some message content with buttons.
-• Format buttons in Markdown, as shown below.</blockquote>
+<blockquote>ℹ️ Telegram needs some message content with buttons
+✍️ Format buttons in Markdown, as shown below</blockquote>
 
-<b>URL button</b>
+<b>🔗 URL button</b>
 <code>[Button Text](buttonurl:https://t.me/vj_bots/3)</code>
 
-<b>Alert button</b>
+<b>🔔 Alert button</b>
 <code>[Button Text](buttonalert:This is an alert message)</code>"""
 
-    AUTOFILTER_TXT = """<b>Auto filter</b>
+    AUTOFILTER_TXT = """<b>🤖 Auto Filter</b>
 
-<b>Index a channel</b>
-1. Make me an admin of your channel (if it's private).
-2. Keep the channel free of adult and fake files.
-3. Forward me the last message, with quotes. I'll add every file to my database.
+<b>📥 Index a channel</b>
+<blockquote>1️⃣ Make me an admin of your channel (if it's private)
+2️⃣ Keep the channel free of adult and fake files
+3️⃣ Forward me the last message, with quotes. I'll add every file to my database</blockquote>
 
-<b>Turn on auto filter in a group</b>
-1. Add me to the group as an admin.
-2. Send /connect to link the group to me.
-3. Open /settings in my PM and turn on Auto Filter."""
+<b>⚙️ Turn it on in a group</b>
+<blockquote>1️⃣ Add me to the group as an admin
+2️⃣ Send /connect to link the group to me
+3️⃣ Open /settings in my PM and turn on Auto Filter</blockquote>"""
 
-    CONNECTION_TXT = """<b>Connections</b>
+    CONNECTION_TXT = """<b>🔗 Connections</b>
 
 Connect a group to my PM to manage its filters without spamming the group.
 
-<blockquote>Only admins can add a connection.</blockquote>
+<blockquote>👮 Only admins can add a connection</blockquote>
 
-<b>Commands</b>
-/connect - connect a chat to your PM
-/disconnect - disconnect from a chat
-/connections - list your connections"""
+<b>⌨️ Commands</b>
+▸ /connect  ›  connect a chat to your PM
+▸ /disconnect  ›  disconnect from a chat
+▸ /connections  ›  list your connections"""
 
-    # Don't Remove Credit @VJ_Bots
-# Subscribe YouTube Channel For Amazing Bot @Tech_VJ
-# Ask Doubt on telegram @KingVJ01
+    EXTRAMOD_TXT = """<b>🧩 Extra Modules</b>
 
-    EXTRAMOD_TXT = """<b>Extra modules</b>
+👨‍💻 Maintained by <a href='{}'>Owner</a>
+📢 Updates: <a href='{}'>Update channel</a>
 
-Maintained by <a href='{}'>Owner</a>
-Updates: <a href='{}'>Update channel</a>
+<b>⌨️ Commands</b>
+▸ /id  ›  get the ID of a user
+▸ /info  ›  get information about a user
+▸ /song  ›  download a song, e.g. <code>/song vaa vaathi</code>
+▸ /video  ›  download a YouTube video, e.g. <code>/video https://youtu.be/example</code>
+▸ /telegraph  ›  upload a photo or video under 5 MB for a Telegraph link
+▸ /tts  ›  convert text to voice
+▸ /font  ›  stylish text, e.g. <code>/font hi</code>"""
 
-<b>Commands</b>
-/id - get the ID of a user
-/info - get information about a user
-/song - download a song, e.g. <code>/song vaa vaathi</code>
-/video - download a YouTube video, e.g. <code>/video https://youtu.be/example</code>
-/telegraph - upload a photo or video under 5 MB and get a Telegraph link
-/tts - convert text to voice
-/font - generate stylish text, e.g. <code>/font hi</code>"""
+    ADMIN_TXT = """<b>🛡 Admin Tools</b>
 
+<blockquote>🔒 These commands work for my admins only</blockquote>
 
-    ADMIN_TXT = """<b>Admin tools</b>
+<b>🔨 Moderation</b>
+▸ /ban  ›  ban a user
+▸ /unban  ›  unban a user
+▸ /disable  ›  disable a chat
+▸ /leave  ›  leave a chat
 
-<blockquote>These commands work for my admins only.</blockquote>
+<b>📊 Information</b>
+▸ /logs  ›  recent errors
+▸ /stats  ›  file counts in the database <i>(anyone can use it)</i>
+▸ /users  ›  my users and their IDs
+▸ /chats  ›  my chats and their IDs
+▸ /channel  ›  connected channels
 
-<b>Moderation</b>
-/ban - ban a user
-/unban - unban a user
-/disable - disable a chat
-/leave - leave a chat
+<b>📣 Messages</b>
+▸ /broadcast  ›  message all users
+▸ /grp_broadcast  ›  message all connected groups
 
-<b>Information</b>
-/logs - recent errors
-/stats - file counts in the database (anyone can use it)
-/users - my users and their IDs
-/chats - my chats and their IDs
-/channel - connected channels
+<b>📂 Files and filters</b>
+▸ /delete  ›  delete a file from the database
+▸ /gfilter  ›  add a global filter
+▸ /gfilters  ›  list global filters
+▸ /delg  ›  delete one global filter
+▸ /delallg  ›  delete all global filters
 
-<b>Messages</b>
-/broadcast - message all users
-/grp_broadcast - message all connected groups
+<b>🙋 Requests</b>
+▸ /request  ›  send a movie or series request to the admins <i>(support group only, anyone can use it)</i>"""
 
-<b>Files and filters</b>
-/delete - delete a file from the database
-/delallg - delete all global filters
-/gfilter - add a global filter
-/gfilters - list global filters
-/delg - delete one global filter
+    SEC_STATUS_TXT = """<b>📊 Database Status</b>
 
-<b>Requests</b>
-/request - send a movie or series request to the admins (support group only, anyone can use it)"""
+<blockquote>👤 <b>Users</b> ›  <code>{}</code>
+💬 <b>Chats</b> ›  <code>{}</code>
+📂 <b>Files</b> ›  <code>{}</code></blockquote>
 
-    SEC_STATUS_TXT = """<b>Database status</b>
+<b>💾 Storage</b>
+<blockquote>🔴 Used ›  <code>{} MB</code>
+🟢 Free ›  <code>{} MB</code></blockquote>"""
 
-Users: <code>{}</code>
-Chats: <code>{}</code>
-Files: <code>{}</code>
-Used storage: <code>{} MB</code>
-Free storage: <code>{} MB</code>"""
-    
-    STATUS_TXT = """<b>Database status</b>
+    STATUS_TXT = """<b>📊 Database Status</b>
 
-Total files across all databases: <code>{}</code>
+📂 <b>Total files in all databases</b> ›  <code>{}</code>
 
-<b>Users database</b>
-Users: <code>{}</code>
-Chats: <code>{}</code>
+<b>👥 Users database</b>
+<blockquote>👤 Users ›  <code>{}</code>
+💬 Chats ›  <code>{}</code></blockquote>
 
-<b>File database 1</b>
-Files: <code>{}</code>
-Used storage: <code>{} MB</code>
-Free storage: <code>{} MB</code>
+<b>🗃 File database 1</b>
+<blockquote>📂 Files ›  <code>{}</code>
+🔴 Used ›  <code>{} MB</code>
+🟢 Free ›  <code>{} MB</code></blockquote>
 
-<b>File database 2</b>
-Files: <code>{}</code>
-Used storage: <code>{} MB</code>
-Free storage: <code>{} MB</code>
+<b>🗃 File database 2</b>
+<blockquote>📂 Files ›  <code>{}</code>
+🔴 Used ›  <code>{} MB</code>
+🟢 Free ›  <code>{} MB</code></blockquote>
 
-<b>Other database</b>
-Used storage: <code>{} MB</code>
-Free storage: <code>{} MB</code>"""
-    
-    LOG_TEXT_G = """#NewGroup
-Gʀᴏᴜᴘ = {}(<code>{}</code>)
-Tᴏᴛᴀʟ Mᴇᴍʙᴇʀs = <code>{}</code>
-Aᴅᴅᴇᴅ Bʏ - {}"""
+<b>🗄 Other database</b>
+<blockquote>🔴 Used ›  <code>{} MB</code>
+🟢 Free ›  <code>{} MB</code></blockquote>"""
 
-    LOG_TEXT_P = """#NewUser
-ID - <code>{}</code>
-Nᴀᴍᴇ - {}"""
+    LOG_TEXT_G = """<b>#NewGroup</b> 🆕
 
-    ALRT_TXT = """Hi {}, this isn't your request. Send your own."""
+<blockquote>👥 <b>Group</b> ›  {}  (<code>{}</code>)
+👤 <b>Members</b> ›  <code>{}</code>
+➕ <b>Added by</b> ›  {}</blockquote>"""
 
-    OLD_ALRT_TXT = """Hi {}, this message is too old. Please send your request again."""
+    LOG_TEXT_P = """<b>#NewUser</b> 🙋
 
-    CUDNT_FND = """I couldn't find anything for {}.
-Did you mean one of these?"""
+<blockquote>🆔 <b>ID</b> ›  <code>{}</code>
+👤 <b>Name</b> ›  {}</blockquote>"""
 
-    I_CUDNT = """<b>No files found for {}</b>
+    ALRT_TXT = """🚫 Hi {}, this isn't your request. Send your own!"""
 
-Check the spelling on Google, then try again.
+    OLD_ALRT_TXT = """⌛ Hi {}, this message is too old. Please send your request again."""
 
-<b>Movies</b>
-Uncharted, Uncharted 2022 or Uncharted En
+    CUDNT_FND = """😕 I couldn't find anything for {}.
+Did you mean one of these? 👇"""
 
-<b>Series</b>
-Loki S01, Loki S01E04 or Lucifer S03E24
+    I_CUDNT = """<b>😕 No files found for</b> <i>{}</i>
 
-Avoid symbols such as ' : ( ! , . / )</b>"""
+<blockquote>✅ Check the spelling on Google, then try again</blockquote>
 
-    MVE_NT_FND = """That movie isn't in the database."""
+<b>🎬 Movies</b>
+<code>Uncharted</code> · <code>Uncharted 2022</code> · <code>Uncharted En</code>
 
-    TOP_ALRT_MSG = """Searching the database..."""
+<b>📺 Series</b>
+<code>Loki S01</code> · <code>Loki S01E04</code> · <code>Lucifer S03E24</code>
 
-    MELCOW_ENG = """<b>Hi {}, welcome to {}.</b>"""
+<i>🚫 Avoid symbols such as ' : ( ! , . / )</i>"""
 
-    SHORTLINK_INFO = """
+    MVE_NT_FND = """😕 That movie isn't in the database."""
 
-🫵 Select Your Language And Earn Money 💰"""
+    TOP_ALRT_MSG = """🔎 Searching the database..."""
 
-    REQINFO = """This message is deleted after 5 minutes. If you don't see your file, check the next page."""
+    MELCOW_ENG = """<b>👋 Hi {}, welcome to {}!</b> 🎉"""
 
-    SELECT = """Choose your language, quality, season and episode."""
+    SHORTLINK_INFO = """<b>💰 EARN MONEY WITH YOUR GROUP</b>
 
-    SINFO = """Join the channel first, then tap Try again."""
+<blockquote>🔗 Connect a link shortener
+📂 Members download files through your link
+📈 You earn on every download</blockquote>
 
-    NORSLTS = """ 
-★ #𝗡𝗼𝗥𝗲𝘀𝘂𝗹𝘁𝘀 ★
+🫵 <b>Select your language</b> 👇"""
 
-𝗜𝗗 <b>: {}</b>
+    REQINFO = """🗑 This message is deleted after 5 minutes. If you don't see your file, check the next page ➡️"""
 
-𝗡𝗮𝗺𝗲 <b>: {}</b>
+    SELECT = """🎯 Choose your language, quality, season and episode."""
 
-𝗠𝗲𝘀𝘀𝗮𝗴𝗲 <b>: {}</b>"""
+    SINFO = """📢 Join the channel first, then tap <b>Try again</b>."""
 
-    CAPTION = """<b>{file_name}</b>
-{file_size}""" 
+    NORSLTS = """<b>#NoResults</b> ❌
 
-    TMDB_TEMPLATE_TXT = """<b>Results for {qurey}</b>
+<blockquote>🆔 <b>ID</b> ›  <code>{}</code>
+👤 <b>Name</b> ›  {}
+💬 <b>Message</b> ›  {}</blockquote>"""
 
-<b><a href='{url}'>{title}</a> ({year})</b>
+    CAPTION = """<b>📁 {file_name}</b>
+💾 <code>{file_size}</code>"""
 
-Rating: {rating} / 10 from {votes} votes
-Genres: {genres}
-Languages: <code>{languages}</code>
-Runtime: {runtime} min
-Released: {release_date}
-Countries: <code>{countries}</code>
+    TMDB_TEMPLATE_TXT = """<b>🔎 Results for {qurey}</b>
 
-<i>Found in {remaining_seconds} seconds. Requested by {message.from_user.mention}</i>"""
-    
-    ALL_FILTERS = """<b>Hi {}, here are my three types of filters.</b>"""
-    
-    GFILTER_TXT = """<b>Global filters</b>
+<b>🎬 <a href='{url}'>{title}</a></b> <i>({year})</i>
+
+<blockquote>⭐ <b>Rating</b> ›  {rating} / 10  ({votes} votes)
+🎭 <b>Genres</b> ›  {genres}
+🗣 <b>Languages</b> ›  <code>{languages}</code>
+⏱ <b>Runtime</b> ›  {runtime} min
+📅 <b>Released</b> ›  {release_date}
+🌍 <b>Countries</b> ›  <code>{countries}</code></blockquote>
+
+⚡ <i>Found in {remaining_seconds}s  ·  Requested by {message.from_user.mention}</i>"""
+
+    ALL_FILTERS = """<b>📝 Hi {}, here are my three types of filters</b> 👇"""
+
+    GFILTER_TXT = """<b>🌐 Global Filters</b>
 
 Global filters are set by my admins and work in every group.
 
-<b>Commands</b>
-/gfilter - create a global filter
-/gfilters - view all global filters
-/delg - delete one global filter
-/delallg - delete all global filters"""
-    
-    FILE_STORE_TXT = """<b>File store</b>
+<b>⌨️ Commands</b>
+▸ /gfilter  ›  create a global filter
+▸ /gfilters  ›  view all global filters
+▸ /delg  ›  delete one global filter
+▸ /delallg  ›  delete all global filters"""
 
-Turn one or many files into a shareable link.
+    FILE_STORE_TXT = """<b>🗂 File Store</b>
 
-<b>Commands</b>
-/link - link for a single file
-/batch - link for multiple files
-/plink - like /link, with forward restrictions
-/pbatch - like /batch, with forward restrictions"""
+Turn one or many files into a shareable link 🔗
 
-    SONG_TXT = """<b>ꜱᴏɴɢ ᴅᴏᴡɴʟᴏᴀᴅ ᴍᴏᴅᴜʟᴇ</b> 
-      
- <b>ꜱᴏɴɢ ᴅᴏᴡɴʟᴏᴀᴅ ᴍᴏᴅᴜʟᴇ, ꜰᴏʀ ᴛʜᴏꜱᴇ ᴡʜᴏ ʟᴏᴠᴇ ᴍᴜꜱɪᴄ. yᴏᴜ ᴄᴀɴ ᴜꜱᴇ ᴛʜɪꜱ ꜰᴇᴀᴛᴜᴇ ꜰᴏʀ ᴅᴏᴡɴʟᴏᴀᴅ ᴀɴy ꜱᴏɴɢ ᴡɪᴛʜ ꜱᴜᴩᴇʀ ꜰᴀꜱᴛ ꜱᴩᴇᴇᴅ. ᴡᴏʀᴋꜱ ʙᴏᴛ ᴀɴᴅ ɢʀᴏᴜᴩꜱ ᴏɴʟy...</b> 
-  
- <b>ᴄᴏᴍᴍᴀɴᴅꜱ</b> :<b> 𝄟⃝.  /song ꜱᴏɴɢ ɴᴀᴍᴇ</b></b>""" 
-  
-    YTDL_TXT = """<b>ʜᴇʟᴩ yᴏᴜ ᴛᴏ ᴅᴏᴡɴʟᴏᴀᴅ ᴠɪᴅᴇᴏ ꜰʀᴏᴍ yᴏᴜᴛᴜʙᴇ. 
-  
- ᴜꜱᴀɢᴇ : yᴏᴜ ᴄᴀɴ ᴅᴏᴡɴʟᴏᴀᴅ ᴀɴy ᴠɪᴅᴇᴏ ꜰʀᴏᴍ yᴏᴜᴛᴜʙᴇ 
-  
- ʜᴏᴡ ᴛᴏ ᴜꜱᴇ : ᴛyᴩᴇ - /video ᴏʀ /mp4 
-  
- ᴇxᴀᴍᴩʟᴇ :<code>/mp4 https://youtu.be/example...</code></b>""" 
-  
-  
-  
-    TELE_TXT = """<b>ʜᴇʟᴘ: ᴛᴇʟᴇɢʀᴀᴘʜ ᴅᴏ ᴀꜱ ʏᴏᴜ ᴡɪꜱʜ ᴡɪᴛʜ ᴛᴇʟᴇɢʀᴀ.ᴘʜ ᴍᴏᴅᴜʟᴇ! 
-  
- ᴜꜱᴀɢᴇ: /telegraph - ꜱᴇɴᴅ ᴍᴇ ᴘɪᴄᴛᴜʀᴇ ᴏʀ ᴠɪᴅᴇ ᴜɴᴅᴇʀ (5ᴍʙ) 
-  
- ɴᴏᴛᴇ: 
- ᴛʜɪꜱ ᴄᴏᴍᴍᴀɴᴅ ɪꜱ ᴀᴠᴀɪʟᴀʙʟᴇ ɪɴ ɢᴏᴜᴘꜱ ᴀɴᴅ ᴘᴍꜱ 
- ᴛʜɪꜱ ᴄᴏᴍᴍᴀɴᴅ ᴄᴀɴ ʙᴇ ᴜꜱᴇᴅ ʙʏ ᴇᴠᴇʀʏᴏɴᴇ</b>""" 
-  
+<b>⌨️ Commands</b>
+▸ /link  ›  link for a single file
+▸ /batch  ›  link for multiple files
+▸ /plink  ›  like /link, with forward restrictions
+▸ /pbatch  ›  like /batch, with forward restrictions"""
+
+    SONG_TXT = """<b>🎵 Song Downloader</b>
+
+For everyone who loves music. Download any song at top speed.
+
+<blockquote>ℹ️ Works in bots and groups only</blockquote>
+
+<b>⌨️ Command</b>
+▸ /song  ›  <code>/song song name</code>"""
+
+    YTDL_TXT = """<b>🎥 YouTube Downloader</b>
+
+Download any video from YouTube.
+
+<b>⌨️ Command</b>
+▸ /video or /mp4  ›  <code>/mp4 https://youtu.be/example</code>"""
+
+    TELE_TXT = """<b>🖼 Telegraph</b>
+
+Upload a picture or short video (under 5 MB) and get a Telegraph link.
+
+<b>⌨️ Command</b>
+▸ /telegraph  ›  send me a picture or video
+
+<blockquote>ℹ️ Works in groups and PMs
+👥 Everyone can use it</blockquote>"""
+
     PROGRESS_BAR = """\n
-╭━━━━❰ File Is Renaming... ❱━➣
-┣⪼ 🗂️ : {1} | {2}
-┣⪼ ⏳️ : {0}%
-┣⪼ 🚀 : {3}/s
-┣⪼ ⏱️ : {4}
-╰━━━━━━━━━━━━━━━➣ """
-  
-  
- 
-  
-    STICKER_TXT = """<b>yᴏᴜ ᴄᴀɴ ᴜꜱᴇ ᴛʜɪꜱ ᴍᴏᴅᴜʟᴇ ᴛᴏ ꜰɪɴᴅᴀɴy  ꜱᴛɪᴄᴋᴇʀꜱ ɪᴅ. 
- • ᴜꜱᴀɢᴇ :ᴛᴏ ɢᴇᴛ ꜱᴛɪᴄᴋᴇʀ 
-   
- ⭕ ʜᴏᴡ ᴛᴏ ᴜꜱᴇ 
- /stickerid
- </b>""" 
-  
-    FONT_TXT= """<b>ᴜꜱᴀɢᴇ 
-  
- yᴏᴜ ᴄᴀɴ ᴜꜱᴇ ᴛʜɪꜱ ᴍᴏᴅᴜʟᴇ ᴛᴏ ᴄʜᴀɴɢᴇ ꜰᴏɴᴛ ꜱᴛyʟᴇ   
-  
- ᴄᴏᴍᴍᴀɴᴅ : /font yᴏᴜʀ ᴛᴇxᴛ (ᴏᴩᴛɪᴏɴᴀʟ) 
- ᴇɢ:- /font ʜᴇʟʟᴏ 
-  
- </b>""" 
-  
-  
-  
-    JSON_TXT = """<b> 
- ᴊsᴏɴ:  
- ʙᴏᴛ ʀᴇᴛᴜʀɴs ᴊsᴏɴ ꜰᴏʀ ᴀʟʟ ʀᴇᴘʟɪᴇᴅ ᴍᴇssᴀɢᴇs ᴡɪᴛʜ /json 
-  
- ꜰᴇᴀᴛᴜʀᴇs: 
-  
- ᴍᴇssᴀɢᴇ ᴇᴅɪᴛᴛɪɴɢ ᴊsᴏɴ 
- ᴘᴍ sᴜᴘᴘᴏʀᴛ 
- ɢʀᴏᴜᴘ sᴜᴘᴘᴏʀᴛ 
-  
- ɴᴏᴛᴇ: 
-  
- ᴇᴠᴇʀʏᴏɴᴇ ᴄᴀɴ ᴜsᴇ ᴛʜɪs ᴄᴏᴍᴍᴀɴᴅ , ɪꜰ sᴘᴀᴍɪɴɢ ʜᴀᴘᴘᴇɴs ʙᴏᴛ ᴡɪʟʟ ᴀᴜᴛᴏᴍᴀᴛɪᴄᴀʟʟʏ ʙᴀɴ ʏᴏᴜ ꜰʀᴏᴍ ᴛʜᴇ ɢʀᴏᴜᴘ.</b>""" 
-  
-  
-  
-    SHARE_TXT = """<b>Get your text share url. 
-  
- - ᴇx :- /share
-  
- </b>""" 
-  
- 
-    RESTART_TXT = """
-<b>Bᴏᴛ Rᴇsᴛᴀʀᴛᴇᴅ !
+<b>✏️ Renaming your file...</b>
+<blockquote>🗂 <b>Size</b> ›  {1} | {2}
+⏳ <b>Done</b> ›  {0}%
+🚀 <b>Speed</b> ›  {3}/s
+⏱ <b>Left</b> ›  {4}</blockquote>"""
 
-📅 Dᴀᴛᴇ : <code>{}</code>
-⏰ Tɪᴍᴇ : <code>{}</code>
-🌐 Tɪᴍᴇᴢᴏɴᴇ : <code>Asia/Kolkata</code>
-🛠️ Bᴜɪʟᴅ Sᴛᴀᴛᴜs: <code>v2.7.1 [ Sᴛᴀʙʟᴇ ]</code></b>"""
+    STICKER_TXT = """<b>🎭 Sticker ID</b>
+
+Find the ID of any sticker.
+
+<b>⌨️ Command</b>
+▸ /stickerid  ›  reply to a sticker"""
+
+    FONT_TXT = """<b>🔤 Font Styles</b>
+
+Change your text into stylish fonts.
+
+<b>⌨️ Command</b>
+▸ /font  ›  <code>/font your text</code>
+▸ Example  ›  <code>/font hello</code>"""
+
+    JSON_TXT = """<b>🧾 JSON</b>
+
+I return the JSON of any replied message with /json
+
+<b>✨ Features</b>
+<blockquote>✏️ Edited-message JSON
+💬 PM support
+👥 Group support</blockquote>
+
+<i>⚠️ Everyone can use this command. If someone spams it, the bot bans them from the group automatically.</i>"""
+
+    SHARE_TXT = """<b>🔗 Share Text</b>
+
+Get a share URL for your text.
+
+<b>⌨️ Command</b>
+▸ /share  ›  <code>/share your text</code>"""
+
+    RESTART_TXT = """<b>🔄 Bot Restarted!</b>
+
+<blockquote>📅 <b>Date</b> ›  <code>{}</code>
+⏰ <b>Time</b> ›  <code>{}</code>
+🌐 <b>Timezone</b> ›  <code>Asia/Kolkata</code>
+🛠 <b>Build</b> ›  <code>v2.7.1 [ Stable ]</code></blockquote>"""
 
     LOGO = """
 ████████╗███████╗███████╗██╗  ██╗    ╔██        ██╗       ██╗
@@ -399,252 +401,162 @@ Turn one or many files into a shareable link.
    ██║    ██╔══╝  ██║      ██╔══██║       ║██  ██║  ╔██     ██║
    ██║    ███████╗███████╗██║  ██║        ║████║   ║████████║
    ╚═╝    ╚══════╝╚══════╝╚═╝  ╚═╝        ╚════╝   ╚════════╝"""
- 
-    TAMIL_INFO = """
-ஏய் <a href='tg://settings'>ᴍʏ ғʀɪᴇɴᴅ</a> 
 
+    ENGLISH_INFO = """<b>👋 Hey {message.from_user.mention}!</b>
 
- இப்போது டெலிகிராமிலும் பணம் சம்பாதிக்கலாம்.
+💰 <b>Now you can earn money on Telegram too.</b>
 
- தந்தி மூலம் பணம் சம்பாதிக்க உங்களிடம் 1 குழு இருக்க வேண்டும்.
- உங்களிடம் குழு இருந்தால், எங்கள் bot ஐ உங்கள் குழுவில் சேர்ப்பதன் மூலம் நீங்கள் பணம் சம்பாதிக்கலாம்.
+<blockquote>You need 1 group to earn on Telegram. Add our bot to your group and start earning. The more members your group has, the more you earn.</blockquote>
 
- உங்கள் குழுவில் அதிக உறுப்பினர்கள் இருந்தால், உங்கள் வருமானம் அதிகரிக்கும்.
+<b>🚀 How to start</b>
+1️⃣ Make this <b>VJ-FILTER-BOT</b> an admin of your group
+2️⃣ Add your website and API
+<code>/shortlink xtz.in 4b392f8eb6ad711fbe58</code>
+3️⃣ Add a tutorial video 👇
+<code>/set_tutorial https://t.me/your_channel/1</code>
 
- எப்படி மற்றும் என்ன செய்ய வேண்டும்
+🎬 <i>Your tutorial video will also be added to your group.</i>"""
 
- படி 1: இந்த VJ-FILTER-BOT போட் உங்கள் குழுவை நிர்வாகியாக்குங்கள்
+    TAMIL_INFO = """<b>👋 ஏய் {message.from_user.mention}!</b>
 
- படி 2: உங்கள் இணையதளம் மற்றும் API ஐச் சேர்க்கவும்
+💰 <b>இப்போது டெலிகிராமிலும் பணம் சம்பாதிக்கலாம்.</b>
 
- Exp: /shortlink xtz.in 4b392f8eb6ad711fbe58
+<blockquote>டெலிகிராமில் பணம் சம்பாதிக்க உங்களிடம் 1 குழு இருக்க வேண்டும். குழு இருந்தால், எங்கள் போட்டை உங்கள் குழுவில் சேர்த்துப் பணம் சம்பாதிக்கலாம். உங்கள் குழுவில் உறுப்பினர்கள் அதிகமாக இருந்தால், வருமானமும் அதிகரிக்கும்.</blockquote>
 
- வீடியோவைச் சேர்க்கவும்
+<b>🚀 எப்படி தொடங்குவது</b>
+1️⃣ இந்த <b>VJ-FILTER-BOT</b> ஐ உங்கள் குழுவில் நிர்வாகியாக்குங்கள்
+2️⃣ உங்கள் இணையதளம் மற்றும் API ஐச் சேர்க்கவும்
+<code>/shortlink xtz.in 4b392f8eb6ad711fbe58</code>
+3️⃣ பயிற்சி வீடியோவைச் சேர்க்கவும் 👇
+<code>/set_tutorial https://t.me/your_channel/1</code>
 
- 👇 எப்படி சேர்ப்பது 👇
+🎬 <i>உங்கள் பயிற்சி வீடியோ உங்கள் குழுவிலும் சேர்க்கப்படும்.</i>"""
 
- Exp: /set_tutorial video link
+    HINDI_INFO = """<b>👋 अरे {message.from_user.mention}!</b>
 
-மேலும் உங்கள் குழுவில் பயிற்சி வீடியோ தொகுப்பு ஆகிடும்..."""
+💰 <b>अब आप टेलीग्राम पर भी पैसे कमा सकते हैं।</b>
 
-    ENGLISH_INFO = """
-Hey <a href='tg://settings'>ᴍʏ ғʀɪᴇɴᴅ</a> 
+<blockquote>टेलीग्राम से पैसे कमाने के लिए आपके पास 1 ग्रुप होना चाहिए। अगर आपके पास ग्रुप है, तो हमारे बॉट को अपने ग्रुप में जोड़कर आप पैसे कमा सकते हैं। आपके ग्रुप में जितने ज़्यादा सदस्य होंगे, आपकी कमाई उतनी ही ज़्यादा होगी।</blockquote>
 
+<b>🚀 कैसे शुरू करें</b>
+1️⃣ इस <b>VJ-FILTER-BOT</b> को अपने ग्रुप में एडमिन बनाएँ
+2️⃣ अपनी वेबसाइट और API जोड़ें
+<code>/shortlink xtz.in 4b392f8eb6ad711fbe58</code>
+3️⃣ ट्यूटोरियल वीडियो जोड़ें 👇
+<code>/set_tutorial https://t.me/your_channel/1</code>
 
- Now you can earn money on Telegram too.
+🎬 <i>आपका ट्यूटोरियल वीडियो आपके ग्रुप में भी जुड़ जाएगा।</i>"""
 
- You must have 1 group to earn money by telegram.
- If you have a group, you can earn money by adding our bot to your group.
+    TELUGU_INFO = """<b>👋 హే {message.from_user.mention}!</b>
 
- The more members you have in your group, the higher your income will be.
+💰 <b>ఇప్పుడు మీరు టెలిగ్రామ్‌లో కూడా డబ్బు సంపాదించవచ్చు.</b>
 
- How and what to do
+<blockquote>టెలిగ్రామ్‌లో డబ్బు సంపాదించడానికి మీకు 1 గ్రూప్ ఉండాలి. గ్రూప్ ఉంటే, మా బాట్‌ను మీ గ్రూప్‌కి జోడించి డబ్బు సంపాదించవచ్చు. మీ గ్రూప్‌లో సభ్యులు ఎక్కువైతే, మీ ఆదాయం కూడా పెరుగుతుంది.</blockquote>
 
- Step 1: Administer this VJ-FILTER-BOT bot to your group
+<b>🚀 ఎలా ప్రారంభించాలి</b>
+1️⃣ ఈ <b>VJ-FILTER-BOT</b> ని మీ గ్రూప్‌లో అడ్మిన్ చేయండి
+2️⃣ మీ వెబ్‌సైట్ మరియు API ని జోడించండి
+<code>/shortlink xtz.in 4b392f8eb6ad711fbe58</code>
+3️⃣ ట్యుటోరియల్ వీడియోను జోడించండి 👇
+<code>/set_tutorial https://t.me/your_channel/1</code>
 
- Step 2: Add your website and API
+🎬 <i>మీ ట్యుటోరియల్ వీడియో మీ గ్రూప్‌కి కూడా జోడించబడుతుంది.</i>"""
 
- Exp: /shortlink xtz.in 4b392f8eb6ad711fbe58
+    MALAYALAM_INFO = """<b>👋 ഹേയ് {message.from_user.mention}!</b>
 
- Add a video
+💰 <b>ഇപ്പോൾ നിങ്ങൾക്ക് ടെലിഗ്രാമിലും പണം സമ്പാദിക്കാം.</b>
 
- 👇 How to add 👇
+<blockquote>ടെലിഗ്രാമിൽ പണം സമ്പാദിക്കാൻ നിങ്ങൾക്ക് ഒരു ഗ്രൂപ്പ് ഉണ്ടായിരിക്കണം. ഗ്രൂപ്പ് ഉണ്ടെങ്കിൽ ഞങ്ങളുടെ ബോട്ട് നിങ്ങളുടെ ഗ്രൂപ്പിൽ ചേർത്ത് പണം സമ്പാദിക്കാം. ഗ്രൂപ്പിൽ കൂടുതൽ അംഗങ്ങൾ ഉണ്ടെങ്കിൽ നിങ്ങളുടെ വരുമാനവും കൂടും.</blockquote>
 
- Exp: /set_tutorial video link
+<b>🚀 എങ്ങനെ തുടങ്ങാം</b>
+1️⃣ ഈ <b>VJ-FILTER-BOT</b> നെ നിങ്ങളുടെ ഗ്രൂപ്പിൽ അഡ്മിൻ ആക്കുക
+2️⃣ നിങ്ങളുടെ വെബ്‌സൈറ്റും API-യും ചേർക്കുക
+<code>/shortlink xtz.in 4b392f8eb6ad711fbe58</code>
+3️⃣ ട്യൂട്ടോറിയൽ വീഡിയോ ചേർക്കുക 👇
+<code>/set_tutorial https://t.me/your_channel/1</code>
 
-Also your tutorial will be Added Your Group..."""
+🎬 <i>നിങ്ങളുടെ ട്യൂട്ടോറിയൽ വീഡിയോ ഗ്രൂപ്പിലും ചേർക്കപ്പെടും.</i>"""
 
-    TELUGU_INFO = """
-హే <a href='tg://settings'>ᴍʏ ғʀɪᴇɴᴅ</a> 
+    GUJARATI_INFO = """<b>👋 અરે {message.from_user.mention}!</b>
 
+💰 <b>હવે તમે ટેલિગ્રામ પર પણ પૈસા કમાઈ શકો છો.</b>
 
- ఇప్పుడు మీరు టెలిగ్రామ్‌లో కూడా డబ్బు సంపాదించవచ్చు.
+<blockquote>ટેલિગ્રામ પર પૈસા કમાવવા માટે તમારી પાસે 1 ગ્રુપ હોવું જોઈએ. ગ્રુપ હોય તો અમારા બોટને તમારા ગ્રુપમાં ઉમેરીને તમે પૈસા કમાઈ શકો છો. તમારા ગ્રુપમાં જેટલા વધુ સભ્યો, તેટલી વધુ તમારી કમાણી.</blockquote>
 
- టెలిగ్రామ్ ద్వారా డబ్బు సంపాదించడానికి మీరు తప్పనిసరిగా 1 గ్రూప్‌ని కలిగి ఉండాలి.
- మీకు గ్రూప్ ఉన్నట్లయితే, మా బాట్‌ను మీ గ్రూప్‌కి జోడించడం ద్వారా మీరు డబ్బు సంపాదించవచ్చు.
+<b>🚀 કેવી રીતે શરૂ કરવું</b>
+1️⃣ આ <b>VJ-FILTER-BOT</b> ને તમારા ગ્રુપમાં એડમિન બનાવો
+2️⃣ તમારી વેબસાઇટ અને API ઉમેરો
+<code>/shortlink xtz.in 4b392f8eb6ad711fbe58</code>
+3️⃣ ટ્યુટોરિયલ વિડિઓ ઉમેરો 👇
+<code>/set_tutorial https://t.me/your_channel/1</code>
 
- మీ గ్రూప్‌లో ఎంత ఎక్కువ మంది సభ్యులు ఉంటే మీ ఆదాయం అంత ఎక్కువగా ఉంటుంది.
+🎬 <i>તમારો ટ્યુટોરિયલ વિડિઓ તમારા ગ્રુપમાં પણ ઉમેરાશે.</i>"""
 
- ఎలా మరియు ఏమి చేయాలి
+    KANNADA_INFO = """<b>👋 ಹೇ {message.from_user.mention}!</b>
 
- దశ 1: ఈ VJ-FILTER-BOT బాట్‌ని మీ సమూహానికి నిర్వహించండి
+💰 <b>ಈಗ ನೀವು ಟೆಲಿಗ್ರಾಮ್‌ನಲ್ಲಿಯೂ ಹಣ ಗಳಿಸಬಹುದು.</b>
 
- దశ 2: మీ వెబ్‌సైట్ మరియు APIని జోడించండి
+<blockquote>ಟೆಲಿಗ್ರಾಮ್‌ನಲ್ಲಿ ಹಣ ಗಳಿಸಲು ನೀವು 1 ಗ್ರೂಪ್ ಹೊಂದಿರಬೇಕು. ಗ್ರೂಪ್ ಇದ್ದರೆ ನಮ್ಮ ಬೋಟ್ ಅನ್ನು ನಿಮ್ಮ ಗ್ರೂಪ್‌ಗೆ ಸೇರಿಸಿ ಹಣ ಗಳಿಸಬಹುದು. ನಿಮ್ಮ ಗ್ರೂಪ್‌ನಲ್ಲಿ ಹೆಚ್ಚು ಸದಸ್ಯರಿದ್ದರೆ ಆದಾಯವೂ ಹೆಚ್ಚಾಗುತ್ತದೆ.</blockquote>
 
- గడువు: /shortlink xtz.in 4b392f8eb6ad711fbe58
+<b>🚀 ಹೇಗೆ ಪ್ರಾರಂಭಿಸುವುದು</b>
+1️⃣ ಈ <b>VJ-FILTER-BOT</b> ಅನ್ನು ನಿಮ್ಮ ಗ್ರೂಪ್‌ನಲ್ಲಿ ಅಡ್ಮಿನ್ ಮಾಡಿ
+2️⃣ ನಿಮ್ಮ ವೆಬ್‌ಸೈಟ್ ಮತ್ತು API ಸೇರಿಸಿ
+<code>/shortlink xtz.in 4b392f8eb6ad711fbe58</code>
+3️⃣ ಟ್ಯುಟೋರಿಯಲ್ ವೀಡಿಯೊ ಸೇರಿಸಿ 👇
+<code>/set_tutorial https://t.me/your_channel/1</code>
 
- వీడియోను జోడించండి
+🎬 <i>ನಿಮ್ಮ ಟ್ಯುಟೋರಿಯಲ್ ವೀಡಿಯೊ ನಿಮ್ಮ ಗ್ರೂಪ್‌ಗೂ ಸೇರಿಸಲಾಗುತ್ತದೆ.</i>"""
 
- 👇 ఎలా జోడించాలి 👇
+    BANGLADESH_INFO = """<b>👋 আরে {message.from_user.mention}!</b>
 
- గడువు: /set_tutorial వీడియో లింక్
+💰 <b>এখন আপনি টেলিগ্রামেও টাকা আয় করতে পারেন।</b>
 
-అలాగే మీ బృందం వీడియో సేకరణకు శిక్షణ ఇస్తుంది..."""
+<blockquote>টেলিগ্রামে আয় করতে আপনার ১টি গ্রুপ থাকতে হবে। গ্রুপ থাকলে আমাদের বট আপনার গ্রুপে যোগ করে আয় করতে পারেন। গ্রুপে যত বেশি সদস্য থাকবে, আপনার আয় তত বেশি হবে।</blockquote>
 
-    HINDI_INFO = """
-अरे <a href='tg://settings'>ᴍʏ ғʀɪᴇɴᴅ</a> 
+<b>🚀 কীভাবে শুরু করবেন</b>
+1️⃣ এই <b>VJ-FILTER-BOT</b> কে আপনার গ্রুপে অ্যাডমিন করুন
+2️⃣ আপনার ওয়েবসাইট এবং API যোগ করুন
+<code>/shortlink xtz.in 4b392f8eb6ad711fbe58</code>
+3️⃣ টিউটোরিয়াল ভিডিও যোগ করুন 👇
+<code>/set_tutorial https://t.me/your_channel/1</code>
 
+🎬 <i>আপনার টিউটোরিয়াল ভিডিও আপনার গ্রুপেও যোগ হবে।</i>"""
 
- अब आप टेलीग्राम पर भी पैसे कमा सकते हैं।
+    URDU_INFO = """<b>👋 ارے {message.from_user.mention}!</b>
 
- टेलीग्राम से पैसे कमाने के लिए आपके पास 1 ग्रुप होना चाहिए।
- यदि आपके पास एक समूह है, तो आप हमारे बॉट को अपने समूह में जोड़कर पैसा कमा सकते हैं।
+💰 <b>اب آپ ٹیلیگرام پر بھی پیسے کما سکتے ہیں۔</b>
 
- आपके समूह में जितने अधिक सदस्य होंगे, आपकी आय उतनी ही अधिक होगी।
+<blockquote>ٹیلیگرام سے پیسے کمانے کے لیے آپ کے پاس 1 گروپ ہونا چاہیے۔ اگر گروپ ہے تو ہمارے بوٹ کو اپنے گروپ میں شامل کر کے آپ کما سکتے ہیں۔ آپ کے گروپ میں جتنے زیادہ ممبر ہوں گے، آپ کی آمدنی اتنی ہی زیادہ ہوگی۔</blockquote>
 
- कैसे और क्या करना है
+<b>🚀 شروع کیسے کریں</b>
+1️⃣ اس <b>VJ-FILTER-BOT</b> کو اپنے گروپ میں ایڈمن بنائیں
+2️⃣ اپنی ویب سائٹ اور API شامل کریں
+<code>/shortlink xtz.in 4b392f8eb6ad711fbe58</code>
+3️⃣ ٹیوٹوریل ویڈیو شامل کریں 👇
+<code>/set_tutorial https://t.me/your_channel/1</code>
 
- चरण 1: इस फ़िल्टर-बॉट बॉट को अपने समूह में प्रशासित करें
+🎬 <i>آپ کی ٹیوٹوریل ویڈیو آپ کے گروپ میں بھی شامل ہو جائے گی۔</i>"""
 
- चरण 2: अपनी वेबसाइट और एपीआई जोड़ें
+    RENAME_TXT = """<b>✏️ File Rename Tools</b>
 
- एक्सप: /shortlink xtz.in 4b392f8eb6ad711fbe58
+<b>🖼 Thumbnail</b>
+▸ /set_thumb  ›  send a picture to set your thumbnail
+▸ /del_thumb  ›  delete your old thumbnail
+▸ /view_thumb  ›  see your current thumbnail
 
- एक वीडियो जोड़ें
+<b>📝 Custom caption</b>
+▸ /set_caption  ›  set a custom caption
+▸ /see_caption  ›  see your custom caption
+▸ /del_caption  ›  delete your custom caption
 
- 👇कैसे जोड़ें 👇
-
- ऍक्स्प: /set_tutorial वीडियो लिंक
-
-साथ ही आपकी टीम वीडियो संग्रह का प्रशिक्षण भी देगी..."""
-
-    MALAYALAM_INFO = """
-ഹേയ് <a href='tg://settings'>ᴍʏ ғʀɪᴇɴᴅ</a> 
-
-
- ഇപ്പോൾ നിങ്ങൾക്ക് ടെലിഗ്രാമിലും പണം സമ്പാദിക്കാം.
-
- ടെലിഗ്രാം വഴി പണം സമ്പാദിക്കാൻ നിങ്ങൾക്ക് ഒരു ഗ്രൂപ്പ് ഉണ്ടായിരിക്കണം.
- നിങ്ങൾക്ക് ഒരു ഗ്രൂപ്പ് ഉണ്ടെങ്കിൽ, നിങ്ങളുടെ ഗ്രൂപ്പിലേക്ക് ഞങ്ങളുടെ ബോട്ട് ചേർത്തുകൊണ്ട് നിങ്ങൾക്ക് പണം സമ്പാദിക്കാം.
-
- നിങ്ങളുടെ ഗ്രൂപ്പിൽ കൂടുതൽ അംഗങ്ങൾ ഉണ്ടെങ്കിൽ, നിങ്ങളുടെ വരുമാനം ഉയർന്നതായിരിക്കും.
-
- എങ്ങനെ, എന്ത് ചെയ്യണം
-
- ഘട്ടം 1: ഈ തലപതി-ഫിൽട്ടർ-ബോട്ട് ബോട്ട് നിങ്ങളുടെ ഗ്രൂപ്പിലേക്ക് നൽകുക
-
- ഘട്ടം 2: നിങ്ങളുടെ വെബ്‌സൈറ്റും API-യും ചേർക്കുക
-
- കാലഹരണപ്പെടൽ: /shortlink xtz.in 4b392f8eb6ad711fbe58
-
- ഒരു വീഡിയോ ചേർക്കുക
-
- 👇 എങ്ങനെ ചേർക്കാം 👇
-
- കാലഹരണപ്പെടൽ: /set_tutorial വീഡിയോ ലിങ്ക്
-
-നിങ്ങളുടെ ടീം വീഡിയോ ശേഖരണവും പരിശീലിപ്പിക്കും..."""
-
-    GUJARATI_INFO = """
-અરે <a href='tg://settings'>ᴍʏ ғʀɪᴇɴᴅ</a> 
-
-
- હવે તમે ટેલિગ્રામ પર પણ પૈસા કમાઈ શકો છો.
-
- ટેલિગ્રામ દ્વારા પૈસા કમાવવા માટે તમારી પાસે 1 જૂથ હોવું આવશ્યક છે.
- જો તમારી પાસે જૂથ છે, તો તમે અમારા બોટને તમારા જૂથમાં ઉમેરીને પૈસા કમાઈ શકો છો.
-
- તમારા જૂથમાં તમારા જેટલા વધુ સભ્યો હશે તેટલી તમારી આવક વધુ હશે.
-
- કેવી રીતે અને શું કરવું
-
- પગલું 1: તમારા જૂથમાં આ VJ-FILTER-BOT બોટનું સંચાલન કરો
-
- પગલું 2: તમારી વેબસાઇટ અને API ઉમેરો
-
- સમાપ્તિ: /shortlink xtz.in 4b392f8eb6ad711fbe58
-
- વિડિઓ ઉમેરો
-
- 👇 કેવી રીતે ઉમેરવું 👇
-
- સમાપ્તિ: /set_tutorial વિડિઓ લિંક
-
-તેમજ તમારી ટીમ વિડિયો કલેક્શનની તાલીમ આપશે..."""
-
-    KANNADA_INFO = """
-ಹೇ {message.from_user.mention}
-
- ಈಗ ನೀವು ಟೆಲಿಗ್ರಾಮ್‌ನಲ್ಲಿಯೂ ಹಣ ಗಳಿಸಬಹುದು.
-
- ಟೆಲಿಗ್ರಾಮ್ ಮೂಲಕ ಹಣ ಗಳಿಸಲು ನೀವು 1 ಗುಂಪನ್ನು ಹೊಂದಿರಬೇಕು.
- ನೀವು ಗುಂಪನ್ನು ಹೊಂದಿದ್ದರೆ, ನಮ್ಮ ಬೋಟ್ ಅನ್ನು ನಿಮ್ಮ ಗುಂಪಿಗೆ ಸೇರಿಸುವ ಮೂಲಕ ನೀವು ಹಣವನ್ನು ಗಳಿಸಬಹುದು.
-
- ನಿಮ್ಮ ಗುಂಪಿನಲ್ಲಿ ನೀವು ಹೆಚ್ಚು ಸದಸ್ಯರನ್ನು ಹೊಂದಿದ್ದರೆ, ನಿಮ್ಮ ಆದಾಯವು ಹೆಚ್ಚಾಗುತ್ತದೆ.
-
- ಹೇಗೆ ಮತ್ತು ಏನು ಮಾಡಬೇಕು
-
- ಹಂತ 1: ಈ ಫಿಲ್ಟರ್-ಬಾಟ್ ಬೋಟ್ ಅನ್ನು ನಿಮ್ಮ ಗುಂಪಿಗೆ ನಿರ್ವಹಿಸಿ
-
- ಹಂತ 2: ನಿಮ್ಮ ವೆಬ್‌ಸೈಟ್ ಮತ್ತು API ಸೇರಿಸಿ
-
- ಅವಧಿ: /shortlink xtz.in 4b392f8eb6ad711fbe58
-
- ವೀಡಿಯೊ ಸೇರಿಸಿ
-
- 👇 ಸೇರಿಸುವುದು ಹೇಗೆ 👇
-
- ಅವಧಿ: /set_tutorial ವೀಡಿಯೊ ಲಿಂಕ್
-
-ನಿಮ್ಮ ತಂಡವು ವೀಡಿಯೋ ಸಂಗ್ರಹಣೆಗೆ ತರಬೇತಿ ನೀಡಲಿದೆ..."""
-
-    BANGLADESH_INFO = """
-আরে <a href='tg://settings'>ᴍʏ ғʀɪᴇɴᴅ</a> 
-
- এখন আপনি টেলিগ্রামেও অর্থ উপার্জন করতে পারেন।
-
- টেলিগ্রামের মাধ্যমে অর্থ উপার্জন করতে আপনার অবশ্যই 1টি গ্রুপ থাকতে হবে।
- আপনার যদি একটি গ্রুপ থাকে, আপনি আপনার গ্রুপে আমাদের বট যোগ করে অর্থ উপার্জন করতে পারেন।
-
- আপনার গ্রুপে যত বেশি সদস্য থাকবেন আপনার আয় তত বেশি হবে।
-
- কিভাবে এবং কি করতে হবে
-
- ধাপ 1: আপনার গ্রুপে এই VJ-FILTER-BOT বট পরিচালনা করুন
-
- ধাপ 2: আপনার ওয়েবসাইট এবং API যোগ করুন
-
- মেয়াদ: /shortlink xtz.in 4b392f8eb6ad711fbe58
-
- একটি ভিডিও যোগ করুন
-
- 👇 কিভাবে যোগ করবেন 👇
-
- মেয়াদ: /set_tutorial ভিডিও লিঙ্ক
-
-এছাড়াও আপনার দল ভিডিও সংগ্রহের প্রশিক্ষণ দেবে..."""
-
-    RENAME_TXT = """
-🌌 <b><u>HOW TO SET THUMBNAIL</u></b>
-  
-•> /set_thumb - send any picture to automatically set thumbnail.
-•> /del_thumb use this command and delete your old thumbnail.
-•> /view_thumb use this command view your current thumbnail.
-
-📑 <b><u>HOW TO SET CUSTOM CAPTION</u></b>
-
-•> /set_caption - set a custom caption
-•> /see_caption - see your custom caption
-•> /del_caption - delete custom caption
-
-Example:- /set_caption 📕 File Name: {filename}
+<b>Example</b>
+<code>/set_caption 📕 File Name: {filename}
 💾 Size: {filesize}
-⏰ Duration: {duration}
+⏰ Duration: {duration}</code>
 
-✏️ <b><u>HOW TO RENAME A FILE</u></b>
+<b>✏️ Rename a file</b>
+▸ /rename  ›  send any file, tap rename, type the new name, then choose <b>document / video / audio</b>"""
 
-•> /rename - send any file and click rename option and type new file name and \nthen select [ document, video, audio ]👈 choice this.
-"""
+    STREAM_TXT = """<b>🎬 Stream &amp; Download Links</b>
 
-    STREAM_TXT = """<b>Stream and download links</b>
-
-Reply to any file with /stream (or send /stream, then the file) to get watch and download links."""
-
-
-# Don't Remove Credit @VJ_Bots
-# Subscribe YouTube Channel For Amazing Bot @Tech_VJ
-# Ask Doubt on telegram @KingVJ01
-
-
-    
-
+Reply to any file with /stream (or send /stream, then the file) to get watch and download links 🔗"""
