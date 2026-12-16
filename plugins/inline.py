@@ -4,15 +4,31 @@
 
 import logging
 from kurigram_compat import small_caps
-from pyrogram import Client, emoji
+from pyrogram import Client
 from pyrogram.errors.exceptions.bad_request_400 import QueryIdInvalid
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultCachedDocument, InlineQuery
+try:  # newer Kurigram versions replaced switch_pm_text / switch_pm_parameter with a button object
+    from pyrogram.types import InlineQueryResultsButton
+except ImportError:
+    InlineQueryResultsButton = None
 from database.ia_filterdb import get_search_results
 from utils import is_subscribed, get_size, temp
 from info import CACHE_TIME, AUTH_USERS, AUTH_CHANNEL, CUSTOM_FILE_CAPTION
 
 logger = logging.getLogger(__name__)
 cache_time = 0 if AUTH_USERS or AUTH_CHANNEL else CACHE_TIME
+FILE_FOLDER = "📁"  # pyrogram.emoji does not exist in Kurigram
+CROSS_MARK = "❌"
+
+
+async def reply(query, results, text, parameter, **kwargs):
+    """Answer an inline query with a "switch to PM" button, on any Kurigram version."""
+    try:
+        return await query.answer(results=results, switch_pm_text=text, switch_pm_parameter=parameter, **kwargs)
+    except TypeError:  # this version has no switch_pm_* arguments (nothing was sent yet)
+        if InlineQueryResultsButton is None:
+            return await query.answer(results=results, **kwargs)
+        return await query.answer(results=results, button=InlineQueryResultsButton(text=text, start_parameter=parameter), **kwargs)
 
 async def inline_users(query: InlineQuery):
     if AUTH_USERS:
@@ -28,21 +44,11 @@ async def inline_users(query: InlineQuery):
 async def answer(bot, query):
     """Show search results for given inline query"""
     if not await inline_users(query):
-        await query.answer(
-            results=[],
-            cache_time=0,
-            switch_pm_text=small_caps('okDa'),
-            switch_pm_parameter="hehe"
-        )
+        await reply(query, [], small_caps('okDa'), "hehe", cache_time=0)
         return
 
     if AUTH_CHANNEL and not await is_subscribed(bot, query):
-        await query.answer(
-            results=[],
-            cache_time=0,
-            switch_pm_text=small_caps('You have to subscribe my channel to use the bot'),
-            switch_pm_parameter="subscribe"
-        )
+        await reply(query, [], small_caps('You have to subscribe my channel to use the bot')[:64], "subscribe", cache_time=0)
         return
 
     results = []
@@ -84,35 +90,23 @@ async def answer(bot, query):
         )
 
     if results:
-        switch_pm_text = f"{emoji.FILE_FOLDER} Results - {total}"
+        switch_pm_text = f"{FILE_FOLDER} Results - {total}"
         if string:
             switch_pm_text += f" for {string}"
         try:
-            await query.answer(
-                results=results,
-                is_personal = True,
-                cache_time=cache_time,
-                switch_pm_text=small_caps(switch_pm_text)[:64],
-                switch_pm_parameter="start",
-                next_offset=str(next_offset)
-            )
+            await reply(query, results, small_caps(switch_pm_text)[:64], "start",
+                        is_personal=True, cache_time=cache_time, next_offset=str(next_offset))
         except QueryIdInvalid:
             pass
         except Exception as e:
             logging.exception(str(e))
     else:
-        switch_pm_text = f'{emoji.CROSS_MARK} No results'
+        switch_pm_text = f'{CROSS_MARK} No results'
         if string:
             switch_pm_text += f' for "{string}"'
 
         try:
-            await query.answer(
-                results=[],
-                is_personal = True,
-                cache_time=cache_time,
-                switch_pm_text=small_caps(switch_pm_text)[:64],
-                switch_pm_parameter="okay"
-            )
+            await reply(query, [], small_caps(switch_pm_text)[:64], "okay", is_personal=True, cache_time=cache_time)
         except QueryIdInvalid:
             pass
 
