@@ -13,7 +13,7 @@ from pyrogram.errors import FloodWait
 from pyrogram.handlers import CallbackQueryHandler, MessageHandler
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from info import STREAM_MODE, LOG_CHANNEL, URL
+from info import STREAM_MODE, LOG_CHANNEL, STREAM_URL
 from TechVJ.files import build_links, get_media_from_message, humanbytes, resolve_name, get_media_kind
 
 logger = logging.getLogger(__name__)
@@ -54,8 +54,8 @@ async def on_stream_button(client, query):
     message = query.message
     if get_media_kind(message) not in STREAMABLE:
         await query.answer("This message has no file to stream.", show_alert=True)
-    elif not URL:
-        await query.answer("Links are not set up yet: the bot owner must set URL.", show_alert=True)
+    elif not STREAM_URL:
+        await query.answer("Links are not set up yet: the bot owner must set STREAM_URL.", show_alert=True)
     else:
         await query.answer("Creating your links…")
         try:
@@ -69,8 +69,8 @@ async def on_stream_button(client, query):
 async def stream_command(client, message):
     if not STREAM_MODE:
         return
-    if not URL:
-        return await message.reply("Links are not set up yet: the bot owner must set <code>URL</code>.")
+    if not STREAM_URL:
+        return await message.reply("Links are not set up yet: the bot owner must set <code>STREAM_URL</code>.")
 
     target = message.reply_to_message
     if not target or get_media_kind(target) not in STREAMABLE:

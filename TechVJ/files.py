@@ -13,7 +13,7 @@ from pyrogram import Client
 from pyrogram.file_id import FileId
 from pyrogram.types import Message
 
-from info import URL
+from info import STREAM_URL
 
 
 class InvalidHash(Exception):
@@ -193,4 +193,4 @@ def build_links(log_msg: Message) -> Tuple[str, str]:
     media = get_media_from_message(log_msg)
     name = quote(resolve_name(media, get_media_kind(log_msg)), safe="")
     tail = f"{log_msg.id}/{name}?hash={media.file_unique_id[:6]}"
-    return f"{URL}watch/{tail}", f"{URL}{tail}"
+    return f"{STREAM_URL}watch/{tail}", f"{STREAM_URL}{tail}"

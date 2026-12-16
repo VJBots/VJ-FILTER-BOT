@@ -9,7 +9,7 @@ import traceback
 from info import *
 
 async def ping_server():
-    if not URL:
+    if not STREAM_URL:
         return
     sleep_time = PING_INTERVAL
     while True:
@@ -18,7 +18,7 @@ async def ping_server():
             async with aiohttp.ClientSession(
                 timeout=aiohttp.ClientTimeout(total=10)
             ) as session:
-                async with session.get(URL) as resp:
+                async with session.get(STREAM_URL) as resp:
                     logging.info("Pinged server with response: {}".format(resp.status))
         except (asyncio.TimeoutError, TimeoutError):
             logging.warning("Couldn't connect to the site URL..!")
