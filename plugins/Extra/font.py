@@ -5,7 +5,7 @@
 from html import escape
 
 from pyrogram import Client, filters, enums
-from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, ReplyParameters
 
 from plugins.Extra.fotnt_string import Fonts
 
@@ -90,8 +90,10 @@ async def style_buttons(client, message):
     parts = message.text.split(None, 1)
     if len(parts) < 2:
         return await message.reply_text("Enter Any Text Eg:- `/font [text]`")
-    await message.reply_text(parts[1], reply_markup=PAGE_1, reply_to_message_id=message.id,
-                             parse_mode=enums.ParseMode.DISABLED)
+    # reply_parameters links the answer to the command, which the style buttons read the text from
+    await client.send_message(message.chat.id, parts[1], reply_markup=PAGE_1,
+                              reply_parameters=ReplyParameters(message_id=message.id),
+                              parse_mode=enums.ParseMode.DISABLED)
 
 
 @Client.on_callback_query(filters.regex(r"^nxt"))
