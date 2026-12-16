@@ -123,8 +123,9 @@ async def caption_and_poster(message, state, settings, seconds):
         except Exception as e:
             logger.info("TMDB template failed: %s", e)
     who = message.from_user.mention if message.from_user else "anonymous"
-    return (f"<b>Results for {html.escape(query)}</b>\nRequested by {who}\nFound in {seconds:.2f}s\n\n"
-            "<i>This message is deleted in 5 minutes.</i>"), None
+    return (f"<b>🔎 Results for</b> <i>{html.escape(query)}</i>\n\n"
+            f"<blockquote>👤 <b>Requested by</b> ›  {who}\n⚡ <b>Found in</b> ›  {seconds:.2f}s</blockquote>\n\n"
+            "<i>🗑 This message is deleted in 5 minutes</i>"), None
 
 
 async def show_results(client, message, query):
