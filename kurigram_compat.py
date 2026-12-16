@@ -105,7 +105,7 @@ def _unfancy(text):
     digits are touched, so small caps, emoji and symbols are left alone."""
     out = []
     for c in text:
-        if c.isascii():
+        if c.isascii() or c == "ℹ":  # an emoji, though Unicode also calls it a letter
             out.append(c)
             continue
         n = unicodedata.normalize("NFKC", c)
