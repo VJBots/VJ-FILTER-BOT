@@ -180,14 +180,6 @@ def clean_file_name(file_name):
     return " ".join(name.split())
 
 
-def is_file_already_saved(file_id, file_name):
-    """Check if the file is already saved in either collection."""
-    for collection in FILE_COLLECTIONS:
-        if collection.find_one({'$or': [{'file_name': file_name}, {'file_id': file_id}]}, {'_id': 1}):
-            return True
-    return False
-
-
 # ---------- searching ----------
 
 def build_regex(query):

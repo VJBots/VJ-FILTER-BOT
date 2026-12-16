@@ -11,8 +11,8 @@ from pymongo.errors import DuplicateKeyError
 from database._mongo import run, TTLCache
 from database.multi_db import MultiDatabase
 from info import (DATABASE_NAME, CUSTOM_FILE_CAPTION, TMDB, TMDB_TEMPLATE,
-                  MELCOW_NEW_USERS, BUTTON_MODE, SPELL_CHECK_REPLY, PROTECT_CONTENT, AUTO_DELETE, MAX_BTN,
-                  AUTO_FFILTER, SHORTLINK_API, SHORTLINK_URL, SHORTLINK_MODE, TUTORIAL, IS_TUTORIAL)
+                  WELCOME_NEW_USERS, RESULT_BUTTONS, SPELL_CHECK_REPLY, PROTECT_CONTENT, AUTO_DELETE, USE_10_BUTTONS,
+                  AUTO_FILTER, SHORTLINK_API, SHORTLINK_URL, SHORTLINK_MODE, SHORTLINK_TUTORIAL, SHOW_TUTORIAL_BUTTON)
 
 logger = logging.getLogger(__name__)
 
@@ -40,22 +40,21 @@ async def delete_all_referal_users(user_id):
 
 
 default_setgs = {
-    'button': BUTTON_MODE,
+    'button': RESULT_BUTTONS,
     'file_secure': PROTECT_CONTENT,
     'tmdb': TMDB,
     'spell_check': SPELL_CHECK_REPLY,
-    'welcome': MELCOW_NEW_USERS,
+    'welcome': WELCOME_NEW_USERS,
     'auto_delete': AUTO_DELETE,
-    'auto_ffilter': AUTO_FFILTER,
-    'max_btn': MAX_BTN,
+    'auto_ffilter': AUTO_FILTER,
+    'max_btn': USE_10_BUTTONS,
     'template': TMDB_TEMPLATE,
     'caption': CUSTOM_FILE_CAPTION,
     'shortlink': SHORTLINK_URL,
     'shortlink_api': SHORTLINK_API,
     'is_shortlink': SHORTLINK_MODE,
-    'fsub': None,
-    'tutorial': TUTORIAL,
-    'is_tutorial': IS_TUTORIAL
+    'tutorial': SHORTLINK_TUTORIAL,
+    'is_tutorial': SHOW_TUTORIAL_BUTTON
 }
 
 
@@ -192,10 +191,6 @@ class Database:
     async def get_clone(self, user_id):
         return await self.bot.find_one({"user_id": user_id})
 
-    async def update_clone(self, user_id, user_data):
-        await self.bot.update_one({"user_id": user_id}, {"$set": user_data}, upsert=True)
-        self._bots.clear()
-
     async def get_bot(self, bot_id):
         hit, value = self._bots.hit(bot_id)
         if not hit:
@@ -230,11 +225,6 @@ class Database:
         chat_status = dict(is_disabled=False, reason="")
         await self.grp.update_one({'id': int(id)}, {'$set': {'chat_status': chat_status}})
         self._chats.forget(int(id))
-
-    async def update_settings(self, id, settings):
-        # upsert: a group that has no record yet (bot added before the DB knew it) used to lose every change silently
-        await self.grp.update_one({'id': int(id)}, {'$set': {'settings': settings}, '$setOnInsert': self._new_group_base()}, upsert=True)
-        self._settings.forget(int(id))
 
     async def update_setting(self, id, key, value):
         """Change ONE setting. Only that field is written, so two admins (or two commands) cannot undo each other,
@@ -318,9 +308,6 @@ class Database:
         await self.users.update_one({"id": userid}, {"$set": user_data}, upsert=True)
         self._premium.forget(userid)
 
-    async def all_premium_users(self):
-        return await self.users.count_documents({"expiry_time": {"$gt": datetime.datetime.now()}})
-
     # ---- rename settings (thumbnail, caption) and pending start command ----
 
     async def set_thumbnail(self, id, file_id):
@@ -340,12 +327,5 @@ class Database:
 
     async def get_msg_command(self, id):
         return await self._field(self.col, id, 'message_command')
-
-    async def set_save(self, id, save):
-        await self.col.update_one({'id': int(id)}, {'$set': {'save': save}})
-
-    async def get_save(self, id):
-        return await self._field(self.col, id, 'save', False)
-
 
 db = Database(DATABASE_NAME)

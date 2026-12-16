@@ -7,7 +7,7 @@ import logging
 from pyrogram import enums
 
 from database._mongo import (run, upsert_filter, lookup_filter, filter_names,
-                             remove_filter, clear_filters, count_filters_in)
+                             remove_filter, clear_filters)
 from database.multi_db import MultiDatabase
 from info import DATABASE_NAME
 
@@ -56,6 +56,3 @@ async def del_all(message, group_id, title):
     await message.edit_text(f"All filters from {title} has been removed" if removed
                             else f"Nothing to remove in {title}!")
 
-
-async def count_filters(group_id):
-    return await run(count_filters_in, mydb, group_id)
