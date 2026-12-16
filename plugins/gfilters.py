@@ -70,6 +70,10 @@ async def addgfilter(client, message):
     else:
         return
 
+    # Telegram refuses a button with more than 64 bytes of data, which would stop the whole reply
+    if "gfilteralert:" in str(btn) and len(f"gfilteralert:99:{text}".encode()) > 64:
+        return await message.reply_text("This keyword is too long for alert buttons. Use a shorter keyword.", quote=True)
+
     await add_gfilter('gfilters', text, reply_text, btn, fileid, alert)
     forget_keywords('gfilters')
 

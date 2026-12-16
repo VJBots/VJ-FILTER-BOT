@@ -20,24 +20,29 @@ async def disabled_chat(_, client, message: Message):
 disabled_group=filters.create(disabled_chat)
 
 
-@Client.on_message(filters.private & banned_user & filters.incoming)
+@Client.on_message(filters.private & banned_user & filters.incoming, group=-5)
 async def ban_reply(bot, message):
     ban = await db.get_ban_status(message.from_user.id)
-    await message.reply(f'Sorry Dude, You are Banned to use Me. \nBan Reason: {ban["ban_reason"]}')
-
-@Client.on_message(filters.group & disabled_group & filters.incoming)
-async def grp_bd(bot, message):
-    buttons = [[
-        InlineKeyboardButton('Support', url=f'https://t.me/{SUPPORT_CHAT}')
-    ]]
-    reply_markup=InlineKeyboardMarkup(buttons)
-    vazha = await db.get_chat(message.chat.id)
-    k = await message.reply(
-        text=f"CHAT NOT ALLOWED 🐞\n\nMy admins has restricted me from working here ! If you want to know more about it contact support..\nReason : <code>{(vazha or {}).get('reason') or 'Not given'}</code>.",
-        reply_markup=reply_markup)
     try:
-        await k.pin()
-    except:
-        pass
-    await bot.leave_chat(message.chat.id)
+        await message.reply(f'Sorry Dude, You are Banned to use Me. \nBan Reason: {ban["ban_reason"]}')
+    finally:
+        message.stop_propagation()  # banned users must not reach any other command
 
+@Client.on_message(filters.group & disabled_group & filters.incoming, group=-5)
+async def grp_bd(bot, message):
+    try:
+        buttons = [[
+            InlineKeyboardButton('Support', url=f'https://t.me/{SUPPORT_CHAT}')
+        ]]
+        reply_markup=InlineKeyboardMarkup(buttons)
+        vazha = await db.get_chat(message.chat.id)
+        k = await message.reply(
+            text=f"CHAT NOT ALLOWED 🐞\n\nMy admins has restricted me from working here ! If you want to know more about it contact support..\nReason : <code>{(vazha or {}).get('reason') or 'Not given'}</code>.",
+            reply_markup=reply_markup)
+        try:
+            await k.pin()
+        except:
+            pass
+        await bot.leave_chat(message.chat.id)
+    finally:
+        message.stop_propagation()

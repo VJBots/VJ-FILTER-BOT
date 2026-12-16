@@ -235,7 +235,7 @@ async def start(client, message):
                 file = getattr(msg, file_type.value)
                 size = get_size(int(file.file_size))
                 file_name = getattr(media, 'file_name', '')
-                f_caption = getattr(msg, 'caption', file_name)
+                f_caption = getattr(msg, 'caption', None) or ''
                 if BATCH_FILE_CAPTION:
                     try:
                         f_caption=BATCH_FILE_CAPTION.format(file_name=file_name, file_size='' if size is None else size, file_caption=f_caption)

@@ -7,7 +7,7 @@ from pyrogram import Client, filters, enums
 from pyrogram.errors import MessageNotModified
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery
 
-from info import ADMINS, START_PICTURES
+from info import ADMINS, START_PICTURES, PREMIUM_MODE, REFERRAL_MODE
 from menu_data import FEATURES, HOME_TEXT, PER_PAGE
 
 # callback_data used by buttons on messages sent before this menu existed
@@ -59,9 +59,10 @@ def feature_page(user_id, key):
     rows = []
     if key == "earn":
         rows.append([_button("🌐 Guide in your language", "shortlink_info")])
-    if key == "premium":
+    # these two buttons do nothing while their mode is switched off, so they are only shown when it is on
+    if key == "premium" and PREMIUM_MODE:
         rows.append([_button("💎 See plans", "buy_premium")])
-    if key == "referral":
+    if key == "referral" and REFERRAL_MODE:
         rows.append([_button("🎁 My invite link", "referral")])
     rows.append([_button("⟸ Back", f"hm:f:{previous['id']}"), _button("Next ⟹", f"hm:f:{following['id']}")])
     rows.append([_button("☰ All features", f"hm:p:{index // PER_PAGE}"), _button("🏠 Home", "start")])

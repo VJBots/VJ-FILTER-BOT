@@ -81,6 +81,10 @@ async def addfilter(client, message):
     else:
         return
 
+    # Telegram refuses a button with more than 64 bytes of data, which would stop the whole reply
+    if "alertmessage:" in str(btn) and len(f"alertmessage:99:{text}".encode()) > 64:
+        return await message.reply_text("This keyword is too long for alert buttons. Use a shorter keyword.", quote=True)
+
     await add_filter(grp_id, text, reply_text, btn, fileid, alert)
     forget_keywords(grp_id)
 
