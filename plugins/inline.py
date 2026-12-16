@@ -13,7 +13,7 @@ except ImportError:
     InlineQueryResultsButton = None
 from database.ia_filterdb import get_search_results
 from utils import is_subscribed, get_size, temp
-from info import CACHE_TIME, AUTH_USERS, CUSTOM_FILE_CAPTION
+from info import AUTH_USERS, CUSTOM_FILE_CAPTION
 
 logger = logging.getLogger(__name__)
 cache_time = 0   # force subscribe can change at any time

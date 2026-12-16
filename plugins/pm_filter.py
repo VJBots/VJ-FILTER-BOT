@@ -5,22 +5,21 @@
 import logging, asyncio, re, ast, random, math, time, html
 from urllib.parse import quote_plus
 from kurigram_compat import NO_PREVIEW
-import pyrogram  # saved filter buttons are eval()-ed as "pyrogram.types..."
 from Script import script
 from bg import Capped, delete_later, cached_keywords, forget_keywords
 from plugins.connection import connection_buttons
 from plugins.p_ttishow import stats_text
 from info import *
 from info import OWNER_ID
-from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, InputMediaPhoto, ChatPermissions
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQuery, InputMediaPhoto
 from pyrogram import Client, filters, enums
 from pyrogram.errors import UserIsBlocked, MessageNotModified, PeerIdInvalid
 from pyrogram.errors.exceptions.bad_request_400 import MediaEmpty, PhotoInvalidDimensions, WebpageMediaEmpty
-from utils import get_size, get_poster, temp, get_settings, save_group_settings, send_all
+from utils import get_size, get_poster, temp, get_settings, save_group_settings
 from database.users_chats_db import db
 from database.ia_filterdb import delete_by_query, get_file_details, get_search_results, get_bad_files
 from database.filters_mdb import del_all, find_filter, get_filters
-from database.connections_mdb import active_connection, all_connections, delete_connection, if_active, make_active, make_inactive
+from database.connections_mdb import active_connection, all_connections, delete_connection, make_active, make_inactive
 from database.gfilters_mdb import find_gfilter, get_gfilters, del_allg
 
 logger = logging.getLogger(__name__)

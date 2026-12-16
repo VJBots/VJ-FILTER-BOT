@@ -10,11 +10,11 @@ from kurigram_compat import NO_PREVIEW
 from pyrogram import Client, filters, enums
 from pyrogram.errors import FloodWait
 from pyrogram.types import *
-from database.ia_filterdb import drop_all_files, get_file_details, unpack_new_file_id, get_bad_files
+from database.ia_filterdb import drop_all_files, get_file_details, get_bad_files
 from database.users_chats_db import db, delete_all_referal_users, get_referal_users_count, referal_add_user
 import fsub as force_sub
-from info import FILE_PREFIX, CLONE_MODE, OWNER_LINK, REACTIONS, FILE_CHANNELS, ADMINS, PREMIUM_MODE, REFERRAL_MODE, VERIFY_TIME, REFERRAL_PREMIUM_TIME, REFERRAL_COUNT, PAYMENT_TEXT, PAYMENT_QR, LOG_CHANNEL, START_PICTURES, BATCH_FILE_CAPTION, CUSTOM_FILE_CAPTION, PROTECT_CONTENT, UPDATES_CHANNEL_LINK, GROUP_LINK, SUPPORT_CHAT, BUTTONS_PER_PAGE, VERIFY, VERIFY_TUTORIAL
-from utils import readable_time, get_settings, get_size, is_subscribed, save_group_settings, temp, verify_user, check_token, check_verification, get_token, get_shortlink, get_tutorial, get_seconds
+from info import FILE_PREFIX, OWNER_LINK, REACTIONS, FILE_CHANNELS, ADMINS, PREMIUM_MODE, REFERRAL_MODE, VERIFY_TIME, REFERRAL_PREMIUM_TIME, REFERRAL_COUNT, PAYMENT_TEXT, PAYMENT_QR, LOG_CHANNEL, START_PICTURES, BATCH_FILE_CAPTION, CUSTOM_FILE_CAPTION, PROTECT_CONTENT, UPDATES_CHANNEL_LINK, GROUP_LINK, SUPPORT_CHAT, VERIFY, VERIFY_TUTORIAL
+from utils import readable_time, get_settings, get_size, save_group_settings, temp, verify_user, check_token, check_verification, get_token, get_shortlink, get_tutorial, get_seconds
 from database.connections_mdb import active_connection
 from TechVJ.stream import stream_button
 from plugins.pm_filter import settings_keyboard, start_markup
