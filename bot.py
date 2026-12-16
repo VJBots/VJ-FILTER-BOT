@@ -67,6 +67,7 @@ async def start():
     temp.U_NAME = me.username
     temp.B_NAME = me.first_name
     await set_main_commands(TechVJBot)  # the "/" command menu
+    panel_store.confirm()  # the bot is up: settings from the owner panel work
     logging.info(script.LOGO)
     tz = pytz.timezone('Asia/Kolkata')
     today = date.today()
@@ -89,9 +90,11 @@ async def start():
         print("Make Your Bot Admin In Force Subscribe Channel With Full Rights")
     if CLONE_MODE == True:
         print("Restarting All Clone Bots.......")
-        await restart_bots()
-        print("Restarted All Clone Bots.")
-    panel_store.confirm()  # settings from the owner panel work
+        try:
+            await restart_bots()
+            print("Restarted All Clone Bots.")
+        except Exception:
+            logging.exception("Clone bots could not be restarted")
     await idle()
 
 
