@@ -144,9 +144,6 @@ _add("telegraph", "🖼 Media link", "photo or video to link", """Works in my pr
 
 /telegraph - then send a photo or video under 5 MB, and I give you a link.""")
 
-_add("paste", "📋 Paste", "long text to a link", """/paste your text - get a link to it
-You can also reply to a message or text file with /paste.""")
-
 _add("share", "📤 Share text", "share link for a message", """/share - then send your text, and I give you a link that shares it.""")
 
 _add("font", "🔤 Fonts", "stylish text", """Works in my private chat.
@@ -249,7 +246,6 @@ PRIVATE_COMMANDS = [
     ("pbatch", "Protected link for many files"),
     ("tts", "Text to voice"),
     ("telegraph", "Photo or video to link"),
-    ("paste", "Text to link"),
     ("share", "Share link for text"),
     ("font", "Stylish text"),
     ("ae", "Wide text"),
@@ -294,7 +290,6 @@ GROUP_COMMANDS = [
     ("tmdb", "Movie or series details"),
     ("id", "Show IDs"),
     ("info", "User details"),
-    ("paste", "Text to link"),
     ("dice", "Roll a dice"),
     ("ping", "Check speed"),
 ]

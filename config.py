@@ -19,11 +19,11 @@ FILE_DB_URIS = ''    # indexed files
 # Auto filter: Bot replies with matching files when someone types a
 # movie name in a group. This is the default for groups; each group can
 # change it in its own settings.
-AUTO_FILTER = ''
+AUTO_FILTER = 'True'
 
 # Search in private chat: Users can also search files by messaging the
 # bot privately.
-PM_SEARCH = ''
+PM_SEARCH = 'True'
 
 # Results as buttons: ON: each file is a button. OFF: files are listed
 # as text links. This is the default for groups; each group can change
