@@ -30,9 +30,6 @@ lock = asyncio.Lock()
 BUTTON = {}
 BUTTONS = Capped()
 FRESH = Capped()
-BUTTONS0 = Capped()
-BUTTONS1 = Capped()
-BUTTONS2 = Capped()
 SPELL_CHECK = Capped()
 REQUEST_LINK = {}
 POSTERS = Capped(1000)
@@ -108,11 +105,23 @@ def searchable(text):
     return len(text) < 100 and not IGNORE_RE.match(text)
 
 
+PUNCTUATION_RE = re.compile(r"[\[\](){}<>,!?\"`\u201c\u201d&]")
+
+
+def plain_query(text):
+    """The typed text, tidied the same way saved file names are (no brackets, '.', '-', '_' or '+' between words).
+    'Spider-Man (2021)' -> 'spider man 2021'. Without this a query with brackets matched nothing.
+    Apostrophes stay ("schindler's list") because file names keep them too."""
+    text = PUNCTUATION_RE.sub(" ", text.lower().replace("\u2019", "'").replace("\u2018", "'"))
+    text = re.sub(r"[_\-.+:]", " ", text)
+    return " ".join(text.split())
+
+
 def clean_query(text):
+    """plain_query() plus the filler words people add ('please send movie ...')."""
     words = " ".join(w for w in text.lower().split() if w not in FILLER_WORDS)
     words = " ".join(FILLER_RE.sub("", words).split())
-    # dots and dashes separate words ('Spider.Man' -> 'spider man'); saved file names are cleaned the same way
-    return " ".join(words.replace("-", " ").replace(".", " ").replace(":", "").split())
+    return plain_query(words)
 
 
 def clean_name(name):
@@ -191,7 +200,7 @@ async def build_caption(settings, files, message, user, search, started):
                 logger.warning("Bad TMDB template: %r", e)
     if cap is None:
         cap = (f"<b>Tʜᴇ Rᴇꜱᴜʟᴛꜱ Fᴏʀ ☞ {safe}\n\nRᴇǫᴜᴇsᴛᴇᴅ Bʏ ☞ {mention}\n\nʀᴇsᴜʟᴛ sʜᴏᴡ ɪɴ ☞ {seconds} sᴇᴄᴏɴᴅs\n\n"
-               f"ᴘᴏᴡᴇʀᴇᴅ ʙʏ ☞ : {message.chat.title} \n\n⚠️ ᴀꜰᴛᴇʀ 5 ᴍɪɴᴜᴛᴇꜱ ᴛʜɪꜱ ᴍᴇꜱꜱᴀɢᴇ ᴡɪʟʟ ʙᴇ ᴀᴜᴛᴏᴍᴀᴛɪᴄᴀʟʟʏ ᴅᴇʟᴇᴛᴇᴅ 🗑️\n\n</b>")
+               f"ᴘᴏᴡᴇʀᴇᴅ ʙʏ ☞ : {html.escape(message.chat.title or temp.B_NAME or 'Bot')} \n\n⚠️ ᴀꜰᴛᴇʀ 5 ᴍɪɴᴜᴛᴇꜱ ᴛʜɪꜱ ᴍᴇꜱꜱᴀɢᴇ ᴡɪʟʟ ʙᴇ ᴀᴜᴛᴏᴍᴀᴛɪᴄᴀʟʟʏ ᴅᴇʟᴇᴛᴇᴅ 🗑️\n\n</b>")
     if not settings["button"]:
         cap += "<b><u>🍿 Your Movie Files 👇</u></b>\n\n" + "".join(
             f"<b>📁 <a href='https://telegram.me/{temp.U_NAME}?start=files_{f['file_id']}'>[{get_size(f['file_size'])}] "
@@ -254,8 +263,12 @@ async def show_results(query, key, search, settings, files, total, started, **ke
             await query.edit_message_reply_markup(reply_markup=markup)
         else:
             original = query.message.reply_to_message or query.message
-            cap, _ = await build_caption(settings, files, original, query.from_user, search, started)
-            await query.message.edit_text(cap, reply_markup=markup, link_preview_options=NO_PREVIEW)
+            asker = original.from_user if original is not query.message and original.from_user else query.from_user
+            cap, _ = await build_caption(settings, files, original, asker, search, started)
+            if query.message.photo:  # a poster message has a caption, not text (and the caption is capped)
+                await query.message.edit_caption(cap[:1024], reply_markup=markup)
+            else:
+                await query.message.edit_text(cap, reply_markup=markup, link_preview_options=NO_PREVIEW)
     except MessageNotModified:
         pass
 
@@ -290,7 +303,7 @@ async def advantage_spoll_choker(bot, query):
     if movie_ == "close_spellcheck":
         return await query.message.delete()
     original = query.message.reply_to_message
-    movies = SPELL_CHECK.get(original.id) if original else None
+    movies = SPELL_CHECK.get(f"{original.chat.id}-{original.id}") if original else None
     if not movies:
         return await expired(query)
     movie = " ".join(re.sub(r"[:\-]", " ", movies[int(movie_)]).split())
@@ -355,8 +368,13 @@ async def filter_cb_handler(client: Client, query: CallbackQuery):
     search = FRESH.get(key)
     if not search:
         return await expired(query)
-    if value != "homepage" and not re.search(rf"\b{re.escape(value)}\b", search):
-        search = f"{search} {value}"
+    if value != "homepage":
+        if prefix == "fy":  # a second year must replace the first, not be added to it
+            search = " ".join(re.sub(r"\b(?:19|20)\d{2}\b", " ", search).split())
+        elif prefix == "fe":
+            search = " ".join(re.sub(r"\be\d{2,3}\b", " ", search, flags=re.I).split())
+        if not re.search(rf"(?<![a-z0-9]){re.escape(value)}(?![a-z0-9])", search, re.I):
+            search = f"{search} {value}"
     BUTTONS[key] = search
     chat_id = query.message.chat.id
     settings = await get_settings(chat_id)
@@ -380,13 +398,12 @@ async def filter_seasons_cb_handler(client: Client, query: CallbackQuery):
     base = " ".join(re.sub(r"\b(s\d{1,2}|season \d{1,2})\b", "", base).split())
     number = int(season.split()[-1])
     terms = (f"season {number}", f"s{number:02d}", f"season {number:02d}")
-    BUTTONS0[key], BUTTONS1[key], BUTTONS2[key] = (f"{base} {t}" for t in terms)
     chat_id = query.message.chat.id
     results = await asyncio.gather(*(get_search_results(chat_id, f"{base} {t}", max_results=10, filter=True) for t in terms))
     files = {}
     for term, (found, _, _) in zip(terms, results):
         for file in found:
-            if re.search(rf"{term}(?!\d)", file["file_name"], re.IGNORECASE):  # season 1 is not season 10
+            if re.search(rf"(?<![a-z0-9]){re.escape(term)}(?!\d)", file["file_name"], re.IGNORECASE):  # season 1 is not season 10
                 files[file["file_id"]] = file
     if not files:
         return await query.answer(NO_FILES, show_alert=True)
@@ -512,7 +529,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
             reply_markup=keyboard,
             parse_mode=enums.ParseMode.MARKDOWN
         )
-        return await query.answer(MSG_ALRT)
+        return
     elif query.data.startswith("connectcb:"):
         await query.answer()
 
@@ -533,7 +550,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
             )
         else:
             await query.message.edit_text('Sᴏᴍᴇ ᴇʀʀᴏʀ ᴏᴄᴄᴜʀʀᴇᴅ!!', parse_mode=enums.ParseMode.MARKDOWN)
-        return await query.answer(MSG_ALRT)
+        return
     elif query.data.startswith("disconnect:"):
         await query.answer()
 
@@ -556,7 +573,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
                 f"Sᴏᴍᴇ ᴇʀʀᴏʀ ᴏᴄᴄᴜʀʀᴇᴅ!!",
                 parse_mode=enums.ParseMode.MARKDOWN
             )
-        return await query.answer(MSG_ALRT)
+        return
     elif query.data.startswith("deletecb:"):
         await query.answer()
 
@@ -574,7 +591,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
                 f"Sᴏᴍᴇ ᴇʀʀᴏʀ ᴏᴄᴄᴜʀʀᴇᴅ!!",
                 parse_mode=enums.ParseMode.MARKDOWN
             )
-        return await query.answer(MSG_ALRT)
+        return
     elif query.data == "backcb":
         await query.answer()
 
@@ -585,7 +602,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
             await query.message.edit_text(
                 "Tʜᴇʀᴇ ᴀʀᴇ ɴᴏ ᴀᴄᴛɪᴠᴇ ᴄᴏɴɴᴇᴄᴛɪᴏɴs!! Cᴏɴɴᴇᴄᴛ ᴛᴏ sᴏᴍᴇ ɢʀᴏᴜᴘs ғɪʀsᴛ.",
             )
-            return await query.answer(MSG_ALRT)
+            return
         buttons = await connection_buttons(client, userid, groupids)
         if buttons:
             await query.message.edit_text(
@@ -687,30 +704,6 @@ async def cb_handler(client: Client, query: CallbackQuery):
     elif query.data == "pages":
         await query.answer()
     
-    elif query.data.startswith("send_fsall"):
-        temp_var, ident, key, offset = query.data.split("#")
-        search = BUTTONS0.get(key)
-        if not search:
-            return await expired(query)
-        files, n_offset, total = await get_search_results(query.message.chat.id, search, offset=int(offset), filter=True)
-        await send_all(client, query.from_user.id, files, ident, query.message.chat.id, query.from_user.first_name, query)
-        search = BUTTONS1.get(key)
-        files, n_offset, total = await get_search_results(query.message.chat.id, search, offset=int(offset), filter=True)
-        await send_all(client, query.from_user.id, files, ident, query.message.chat.id, query.from_user.first_name, query)
-        search = BUTTONS2.get(key)
-        files, n_offset, total = await get_search_results(query.message.chat.id, search, offset=int(offset), filter=True)
-        await send_all(client, query.from_user.id, files, ident, query.message.chat.id, query.from_user.first_name, query)
-        await query.answer(f"Hey {query.from_user.first_name}, All files on this page has been sent successfully to your PM !", show_alert=True)
-        
-    elif query.data.startswith("send_fall"):
-        temp_var, ident, key, offset = query.data.split("#")
-        search = FRESH.get(key)
-        if not search:
-            return await expired(query)
-        files, n_offset, total = await get_search_results(query.message.chat.id, search, offset=int(offset), filter=True)
-        await send_all(client, query.from_user.id, files, ident, query.message.chat.id, query.from_user.first_name, query)
-        await query.answer(f"Hey {query.from_user.first_name}, All files on this page has been sent successfully to your PM !", show_alert=True)
-        
     elif query.data.startswith("killfilesdq"):
         if query.from_user.id not in ADMINS:
             return await query.answer("Only bot admins can do this!", show_alert=True)
@@ -848,7 +841,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
             InlineKeyboardButton('Join Channel', url=await get_request_channel_link(client)),
             InlineKeyboardButton("View Status", url=f"{query.message.link}")
         ],[
-            InlineKeyboardButton("Reǫuest Group Link", url=CHNL_LNK)
+            InlineKeyboardButton("Reǫuest Group Link", url=GRP_LNK)
         ]]
         if query.from_user.id in ADMINS:
             user = await client.get_users(from_user)
@@ -977,7 +970,13 @@ async def cb_handler(client: Client, query: CallbackQuery):
             InlineKeyboardButton("⟸ Back", callback_data="start"),
             InlineKeyboardButton("Contact", url=OWNER_LNK)
         ]])
-        await query.message.edit_text(text, reply_markup=markup, parse_mode=enums.ParseMode.HTML)
+        if query.message.photo and len(text) <= 1024:
+            await query.message.edit_caption(text, reply_markup=markup, parse_mode=enums.ParseMode.HTML)
+        elif query.message.photo:  # too long for a caption: send it as a new message in place of the photo
+            await query.message.reply_text(text, reply_markup=markup, parse_mode=enums.ParseMode.HTML, link_preview_options=NO_PREVIEW)
+            await query.message.delete()
+        else:
+            await query.message.edit_text(text, reply_markup=markup, parse_mode=enums.ParseMode.HTML, link_preview_options=NO_PREVIEW)
     elif query.data.startswith("setgs"):
         ident, set_type, status, grp_id = query.data.split("#")
         grpid = int(grp_id)
@@ -1011,9 +1010,18 @@ async def auto_filter(client, name, msg, reply_msg, ai_search, spoll=False, sett
         message = msg
         if not searchable(message.text):
             return await reply_msg.delete()
-        search = clean_query(name)
         settings = settings or await get_settings(message.chat.id)
-        files, offset, total = await get_search_results(message.chat.id, search, max_results=per_page(settings), filter=True) if search else ([], "", 0)
+        files, offset, total = [], "", 0
+        # Filler words are also real title words ("New York", "Find Me", "Horror Story"), so when the
+        # cleaned query finds nothing the plain text is tried before giving up.
+        tried = []
+        for search in (clean_query(name), plain_query(name)):
+            if not search or search in tried:
+                continue
+            tried.append(search)
+            files, offset, total = await get_search_results(message.chat.id, search, max_results=per_page(settings), filter=True)
+            if files:
+                break
         if not files:
             if settings["spell_check"]:
                 return await advantage_spell_chok(client, name, msg, reply_msg, ai_search)
@@ -1037,7 +1045,7 @@ async def auto_filter(client, name, msg, reply_msg, ai_search, spoll=False, sett
 
     result = None
     poster = tmdb.get('poster') if tmdb else None
-    if poster:
+    if poster and settings["button"] and len(cap) <= 1024:  # a photo caption holds 1024 characters at most
         for url in (poster, poster.replace('/w500/', '/w342/')):
             try:
                 result = await message.reply_photo(photo=url, caption=cap, reply_markup=markup)
@@ -1056,7 +1064,7 @@ async def auto_filter(client, name, msg, reply_msg, ai_search, spoll=False, sett
 
 
 async def advantage_spell_chok(client, name, msg, reply_msg, vj_search):
-    mv_id = msg.id
+    mv_id = f"{msg.chat.id}-{msg.id}"
     mv_rqst = name
     reqstr = msg.from_user
     reqstr1 = reqstr.id if reqstr else 0
@@ -1065,33 +1073,29 @@ async def advantage_spell_chok(client, name, msg, reply_msg, vj_search):
         if NO_RESULTS_MSG and reqstr:
             await client.send_message(chat_id=LOG_CHANNEL, text=script.NORSLTS.format(reqstr.id, reqstr.mention, mv_rqst))
         button = [[InlineKeyboardButton("Google", url="https://www.google.com/search?q=" + quote_plus(mv_rqst))]]
-        delete_later(30, await reply_msg.edit_text(text=script.I_CUDNT.format(mv_rqst), reply_markup=InlineKeyboardMarkup(button)))
+        delete_later(30, await reply_msg.edit_text(text=script.I_CUDNT.format(html.escape(mv_rqst)), reply_markup=InlineKeyboardMarkup(button)))
 
     try:
         movies = await get_poster(mv_rqst, bulk=True)
     except Exception as e:
         logger.exception(e)
         movies = None
+    movies = [m for m in (movies or []) if m.get('title')]
     if not movies:
         return await no_result()
     movielist = []
-    if not movies:
-        reqst_gle = mv_rqst.replace(" ", "+")
-        button = [[
-            InlineKeyboardButton("Google", url=f"https://www.google.com/search?q={reqst_gle}")
-        ]]
-        if NO_RESULTS_MSG:
-            await client.send_message(chat_id=LOG_CHANNEL, text=(script.NORSLTS.format(reqstr.id, reqstr.mention, mv_rqst)))
-        k = await reply_msg.edit_text(text=script.I_CUDNT.format(mv_rqst), reply_markup=InlineKeyboardMarkup(button))
-        delete_later(30, k)
-        return
-    movielist += [movie.get('title') for movie in movies]
-    movielist += [f"{movie.get('title')} {movie.get('year')}" for movie in movies]
+    for movie in movies:  # "Title" and "Title 2021" (year skipped when TMDB has none); no repeats
+        title = movie['title'].strip()
+        year = movie.get('year')
+        for entry in (title, f"{title} {year}" if year and year != "N/A" else None):
+            if entry and entry not in movielist:
+                movielist.append(entry)
+    movielist = movielist[:20]
     SPELL_CHECK[mv_id] = movielist
     if AI_SPELL_CHECK == True and vj_search == True:
         await reply_msg.edit_text("<b><i>I Am Trying To Find Your Movie With Your Wrong Spelling.</i></b>")
         first = mv_rqst[:1].lower()
-        titles = [m.get('title') for m in movies if (m.get('title') or "")[:1].lower() == first]
+        titles = list(dict.fromkeys(m['title'] for m in movies if m['title'][:1].lower() == first))
         found = await asyncio.gather(*(get_search_results(msg.chat.id, t.lower(), max_results=1, filter=True) for t in titles))
         for title, (files, _, _) in zip(titles, found):
             if files:
@@ -1109,7 +1113,7 @@ async def advantage_spell_chok(client, name, msg, reply_msg, vj_search):
         ]
         btn.append([InlineKeyboardButton(text="Close", callback_data=f'spol#{reqstr1}#close_spellcheck')])
         spell_check_del = await reply_msg.edit_text(
-            text=script.CUDNT_FND.format(mv_rqst),
+            text=script.CUDNT_FND.format(html.escape(mv_rqst)),
             reply_markup=InlineKeyboardMarkup(btn)
         )
         if settings.get('auto_delete', True):

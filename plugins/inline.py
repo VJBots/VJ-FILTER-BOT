@@ -54,12 +54,16 @@ async def answer(bot, query):
         string = query.query.strip()
         file_type = None
 
-    offset = int(query.offset or 0)
+    try:
+        offset = max(int(query.offset or 0), 0)
+    except ValueError:
+        offset = 0
     reply_markup = get_reply_markup(query=string)
     files, next_offset, total = await get_search_results(None, string, file_type=file_type, max_results=10, offset=offset)
+    string = string[:40]  # keeps the switch-PM text under Telegram's limit
 
     for file in files:
-        title=file['file_name']
+        title=file['file_name'] or 'file'
         size=get_size(file['file_size'])
         f_caption=file['caption']
         if CUSTOM_FILE_CAPTION:
@@ -71,7 +75,7 @@ async def answer(bot, query):
             f_caption = f"{file['file_name']}"
         results.append(
             InlineQueryResultCachedDocument(
-                title=file['file_name'],
+                title=title,
                 document_file_id=file['file_id'],
                 caption=f_caption,
                 description=f'Size: {size}',
@@ -101,13 +105,16 @@ async def answer(bot, query):
         if string:
             switch_pm_text += f' for "{string}"'
 
-        await query.answer(
-            results=[],
-            is_personal = True,
-            cache_time=cache_time,
-            switch_pm_text=small_caps(switch_pm_text)[:64],
-            switch_pm_parameter="okay"
-        )
+        try:
+            await query.answer(
+                results=[],
+                is_personal = True,
+                cache_time=cache_time,
+                switch_pm_text=small_caps(switch_pm_text)[:64],
+                switch_pm_parameter="okay"
+            )
+        except QueryIdInvalid:
+            pass
 
 
 def get_reply_markup(query):
