@@ -48,12 +48,22 @@ body{
 .stage.video{width:100%;display:flex;flex-direction:column;background:var(--surface)}
 .screen{position:relative;aspect-ratio:16/9;max-height:68vh;max-height:68dvh;width:100%;background:#000;cursor:pointer}
 .stage video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
-.stage:fullscreen{border-radius:0;background:#000}
-.stage:fullscreen .screen{aspect-ratio:auto;max-height:none;flex:1;min-height:0}
+.inner{display:flex;flex-direction:column;width:100%}
+.stage.full{position:fixed;inset:0;z-index:50;border-radius:0;outline:0;background:#000}
+.stage.full .inner{position:absolute;top:0;left:0;width:100%;height:100%}
+.stage.full .screen{aspect-ratio:auto;max-height:none;flex:1;min-height:0}
+/* phone still upright (rotation locked or no lock support): turn the player sideways */
+@media (orientation:portrait){
+  .stage.full.wide .inner{width:100vh;width:100dvh;height:100vw;left:100vw;transform-origin:0 0;transform:rotate(90deg)}
+}
 
 /* controls: a plain bar under the picture, never on top of it */
 .bar{display:flex;align-items:center;gap:6px;padding:6px 10px calc(6px + 0px);background:var(--surface);border-top:1px solid var(--line)}
-.stage:fullscreen .bar{background:#10131f;color:#eef1fa}
+.bar{flex-wrap:wrap}
+.track{display:flex;align-items:center;gap:6px;flex:0 0 100%}
+.gap{flex:1}
+.ctl text{font:700 7.5px system-ui,sans-serif;fill:currentColor;stroke:none}
+.stage.full .bar{background:#10131f;--text:#eef1fa;--muted:#b9c0d8;--surface-2:#252a3d;--line:#3a4059;color:#eef1fa;padding-left:24px;padding-right:24px}
 .ctl{
   flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:none;
   color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent;
@@ -223,6 +233,7 @@ h1{margin:0;font-size:clamp(1.2rem,2.2vw + .7rem,1.75rem);line-height:1.25;lette
   <main>
     {% if kind == "video" %}
     <div class="stage video" id="stage">
+      <div class="inner">
       <div class="screen" id="screen">
         <video id="player" playsinline preload="metadata" src="{{ stream }}"></video>
         <div class="spin" id="spin"><i></i></div>
@@ -234,12 +245,18 @@ h1{margin:0;font-size:clamp(1.2rem,2.2vw + .7rem,1.75rem);line-height:1.25;lette
         </div>
       </div>
       <div class="bar" id="bar">
+        <div class="track">
+          <span class="time" id="cur">0:00</span>
+          <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
+          <span class="time" id="dur">0:00</span>
+        </div>
+        <button class="ctl" id="back" type="button" aria-label="Back 10 seconds"></button>
         <button class="ctl" id="pp" type="button" aria-label="Play"></button>
-        <span class="time" id="cur">0:00</span>
-        <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
-        <span class="time" id="dur">0:00</span>
+        <button class="ctl" id="fwd" type="button" aria-label="Forward 10 seconds"></button>
+        <span class="gap"></span>
         <button class="ctl" id="mute" type="button" aria-label="Mute"></button>
         <button class="ctl" id="fs" type="button" aria-label="Full screen"></button>
+      </div>
       </div>
     </div>
     {% elif kind == "audio" %}
@@ -419,6 +436,7 @@ h1{margin:0;font-size:clamp(1.2rem,2.2vw + .7rem,1.75rem);line-height:1.25;lette
       muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>',
       full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'
     };
+    var screen_ = window.screen;
     var pp = $('pp'), cur = $('cur'), dur = $('dur'), seek = $('seek'), mute = $('mute'), fs = $('fs'),
         big = $('bigplay'), screen = $('screen'), stage = $('stage'), cant = $('cant'), dragging = false;
     function toggle() { if (player.paused) { var r = player.play(); if (r && r.catch) r.catch(function () {}); } else player.pause(); }
@@ -440,11 +458,47 @@ h1{margin:0;font-size:clamp(1.2rem,2.2vw + .7rem,1.75rem);line-height:1.25;lette
     big.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
     screen.addEventListener('click', function (e) { if (!e.target.closest('.cant')) toggle(); });
     mute.addEventListener('click', function () { player.muted = !player.muted; });
-    fs.addEventListener('click', function () {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else if (stage.requestFullscreen) stage.requestFullscreen();
-      else if (player.webkitEnterFullscreen) player.webkitEnterFullscreen();   /* iPhone */
+    /* full screen: real one where the browser has it, otherwise fill the page */
+    function lockLandscape() {
+      if (player.videoHeight > player.videoWidth) return;   /* upright videos stay upright */
+      try { var r = screen_.orientation.lock('landscape'); if (r && r.catch) r.catch(function () {}); } catch (e) {}
+    }
+    function setFull(on) {
+      stage.classList.toggle('full', on);
+      stage.classList.toggle('wide', player.videoWidth >= player.videoHeight);
+      document.body.style.overflow = on ? 'hidden' : '';
+      if (!on) { try { screen_.orientation.unlock(); } catch (e) {} }
+    }
+    function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement; }
+    function toggleFull() {
+      if (stage.classList.contains('full')) {
+        setFull(false);
+        if (fsElement()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        return;
+      }
+      setFull(true);
+      var req = stage.requestFullscreen || stage.webkitRequestFullscreen;
+      if (!req) return;
+      var r = req.call(stage, { navigationUI: 'hide' });
+      if (r && r.then) r.then(lockLandscape, function () {}); else setTimeout(lockLandscape, 300);
+    }
+    fs.addEventListener('click', toggleFull);
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (n) {
+      document.addEventListener(n, function () { if (!fsElement()) setFull(false); });
     });
+    function skip(sec) {
+      if (!isFinite(player.duration)) return;
+      player.currentTime = Math.min(player.duration, Math.max(0, player.currentTime + sec));
+    }
+    function skipIcon(flip, x) {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+             '<g' + (flip ? ' transform="matrix(-1 0 0 1 24 0)"' : '') + '><path d="M4 13a8 8 0 1 0 8-8H8M11 2 8 5l3 3"/></g>' +
+             '<text x="' + x + '" y="15.8" text-anchor="middle">10</text></svg>';
+    }
+    $('back').innerHTML = skipIcon(false, 12);
+    $('fwd').innerHTML = skipIcon(true, 12);
+    $('back').addEventListener('click', function () { skip(-10); });
+    $('fwd').addEventListener('click', function () { skip(10); });
     seek.addEventListener('input', function () {
       dragging = true; drawTime();
       if (isFinite(player.duration)) player.currentTime = seek.value / 1000 * player.duration;
@@ -511,7 +565,8 @@ h1{margin:0;font-size:clamp(1.2rem,2.2vw + .7rem,1.75rem);line-height:1.25;lette
     else if (k === 'arrowright') { player.currentTime += 10; }
     else if (k === 'arrowleft') { player.currentTime -= 10; }
     else if (k === 'm') { player.muted = !player.muted; }
-    else if (k === 'f' && player.requestFullscreen) { document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen(); }
+    else if (k === 'f' && $('fs')) { $('fs').click(); }
+    else if (k === 'escape' && $('stage') && $('stage').classList.contains('full')) { $('fs').click(); }
   });
 })();
 </script>
