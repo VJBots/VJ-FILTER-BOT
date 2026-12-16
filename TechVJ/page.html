@@ -45,8 +45,46 @@ body{
   position:relative;overflow:hidden;background:#000;border-radius:var(--radius);
   box-shadow:var(--shadow);outline:1px solid rgba(255,255,255,.06);outline-offset:-1px;
 }
-.stage.video{aspect-ratio:16/9;max-height:74vh;max-height:74dvh;width:100%}
+.stage.video{width:100%;display:flex;flex-direction:column;background:var(--surface)}
+.screen{position:relative;aspect-ratio:16/9;max-height:68vh;max-height:68dvh;width:100%;background:#000;cursor:pointer}
 .stage video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.stage:fullscreen{border-radius:0;background:#000}
+.stage:fullscreen .screen{aspect-ratio:auto;max-height:none;flex:1;min-height:0}
+
+/* controls: a plain bar under the picture, never on top of it */
+.bar{display:flex;align-items:center;gap:6px;padding:6px 10px calc(6px + 0px);background:var(--surface);border-top:1px solid var(--line)}
+.stage:fullscreen .bar{background:#10131f;color:#eef1fa}
+.ctl{
+  flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:none;
+  color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent;
+}
+.ctl:hover{background:var(--surface-2)}
+.ctl svg{width:24px;height:24px}
+.time{flex:none;min-width:3.4em;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted);text-align:center}
+.seek{
+  --p:0%;flex:1;min-width:0;height:28px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;
+}
+.seek::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(to right,var(--accent) var(--p),var(--line) var(--p))}
+.seek::-moz-range-track{height:6px;border-radius:99px;background:var(--line)}
+.seek::-moz-range-progress{height:6px;border-radius:99px;background:var(--accent)}
+.seek::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--accent);border:3px solid var(--surface);box-shadow:0 0 0 1px var(--accent)}
+.seek::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);border:3px solid var(--surface)}
+.bigplay{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:72px;height:72px;border-radius:50%;border:0;
+  background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(4px);
+}
+.bigplay svg{width:34px;height:34px}
+.bigplay[hidden]{display:none}
+
+/* shown when the sound plays but the phone can not decode the picture */
+.cant{
+  position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:10px;padding:18px;text-align:center;
+  background:rgba(8,10,18,.94);color:#eef1fa;cursor:default;
+}
+.cant[hidden]{display:none}
+.cant strong{font-size:17px}
+.cant span{font-size:14px;color:#b9c0d8;max-width:38ch}
+.cant .btn{min-height:44px;color:var(--accent-ink)}
 .stage.audio,.stage.file{
   background:radial-gradient(120% 140% at 50% 0%,var(--surface-2) 0%,var(--surface) 70%);
   outline-color:var(--line);display:grid;place-items:center;padding:34px 20px 26px;
@@ -184,9 +222,25 @@ h1{margin:0;font-size:clamp(1.2rem,2.2vw + .7rem,1.75rem);line-height:1.25;lette
   {% set ext = (name.rsplit('.', 1)[-1] if '.' in name else 'file')[:5] %}
   <main>
     {% if kind == "video" %}
-    <div class="stage video">
-      <video id="player" controls playsinline preload="metadata" src="{{ stream }}"></video>
-      <div class="spin" id="spin"><i></i></div>
+    <div class="stage video" id="stage">
+      <div class="screen" id="screen">
+        <video id="player" playsinline preload="metadata" src="{{ stream }}"></video>
+        <div class="spin" id="spin"><i></i></div>
+        <button class="bigplay" id="bigplay" type="button" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+        <div class="cant" id="cant" hidden>
+          <strong>The picture can't be shown here</strong>
+          <span>This browser can't decode the video (often HEVC / x265 or 10-bit). The sound works. Open it in VLC or MX Player, or download it.</span>
+          <a class="btn main" id="open2" hidden>Open in app</a>
+        </div>
+      </div>
+      <div class="bar" id="bar">
+        <button class="ctl" id="pp" type="button" aria-label="Play"></button>
+        <span class="time" id="cur">0:00</span>
+        <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
+        <span class="time" id="dur">0:00</span>
+        <button class="ctl" id="mute" type="button" aria-label="Mute"></button>
+        <button class="ctl" id="fs" type="button" aria-label="Full screen"></button>
+      </div>
     </div>
     {% elif kind == "audio" %}
     <div class="stage audio">
@@ -308,6 +362,8 @@ h1{margin:0;font-size:clamp(1.2rem,2.2vw + .7rem,1.75rem);line-height:1.25;lette
         open.href = 'vlc://' + link;
       }
       open.hidden = false;
+      var open2 = $('open2');
+      if (open2) { open2.href = open.href; open2.hidden = false; }
     } catch (e) { open.hidden = true; }
   }
 
@@ -351,6 +407,68 @@ h1{margin:0;font-size:clamp(1.2rem,2.2vw + .7rem,1.75rem);line-height:1.25;lette
   if (disc) {
     player.addEventListener('play', function () { disc.classList.add('playing'); });
     ['pause', 'ended'].forEach(function (n) { player.addEventListener(n, function () { disc.classList.remove('playing'); }); });
+  }
+
+  /* ---- controls bar (video only) ---- */
+  var bar = $('bar');
+  if (bar) {
+    var I = {
+      play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
+      pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
+      vol: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+      muted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>',
+      full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'
+    };
+    var pp = $('pp'), cur = $('cur'), dur = $('dur'), seek = $('seek'), mute = $('mute'), fs = $('fs'),
+        big = $('bigplay'), screen = $('screen'), stage = $('stage'), cant = $('cant'), dragging = false;
+    function toggle() { if (player.paused) { var r = player.play(); if (r && r.catch) r.catch(function () {}); } else player.pause(); }
+    function drawPlay() {
+      pp.innerHTML = player.paused ? I.play : I.pause;
+      pp.setAttribute('aria-label', player.paused ? 'Play' : 'Pause');
+      big.hidden = !player.paused || !cant.hidden;
+    }
+    function drawVol() { mute.innerHTML = (player.muted || player.volume === 0) ? I.muted : I.vol; }
+    function drawTime() {
+      var d = player.duration, ok = isFinite(d) && d > 0;
+      cur.textContent = fmt(dragging ? seek.value / 1000 * d : player.currentTime);
+      dur.textContent = ok ? fmt(d) : '0:00';
+      if (!dragging) seek.value = ok ? Math.round(player.currentTime / d * 1000) : 0;
+      seek.style.setProperty('--p', (seek.value / 10) + '%');
+    }
+    fs.innerHTML = I.full; drawPlay(); drawVol(); drawTime();
+    pp.addEventListener('click', toggle);
+    big.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
+    screen.addEventListener('click', function (e) { if (!e.target.closest('.cant')) toggle(); });
+    mute.addEventListener('click', function () { player.muted = !player.muted; });
+    fs.addEventListener('click', function () {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (stage.requestFullscreen) stage.requestFullscreen();
+      else if (player.webkitEnterFullscreen) player.webkitEnterFullscreen();   /* iPhone */
+    });
+    seek.addEventListener('input', function () {
+      dragging = true; drawTime();
+      if (isFinite(player.duration)) player.currentTime = seek.value / 1000 * player.duration;
+    });
+    seek.addEventListener('change', function () { dragging = false; drawTime(); });
+    ['play', 'pause', 'ended'].forEach(function (n) { player.addEventListener(n, drawPlay); });
+    ['timeupdate', 'durationchange', 'loadedmetadata', 'seeked'].forEach(function (n) { player.addEventListener(n, drawTime); });
+    player.addEventListener('volumechange', drawVol);
+
+    /* sound but no picture: the file's video format is not supported by this browser */
+    function checkPicture() {
+      if (player.readyState >= 1 && player.videoWidth === 0 && !player.error) {
+        cant.hidden = false; big.hidden = true; showSpin(false);
+      }
+    }
+    player.addEventListener('loadedmetadata', checkPicture);
+    player.addEventListener('loadeddata', checkPicture);
+    player.addEventListener('playing', function () {
+      checkPicture();
+      setTimeout(function () {   /* Chrome counts the pictures it really drew */
+        if (!player.paused && typeof player.webkitDecodedFrameCount === 'number' &&
+            player.webkitDecodedFrameCount === 0 && player.currentTime > 1) { cant.hidden = false; big.hidden = true; }
+      }, 2500);
+    });
   }
 
   /* ---- speed ---- */
