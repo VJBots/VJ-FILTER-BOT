@@ -625,10 +625,19 @@ async def deletemultiplefiles(bot, message):
 async def shortlink(bot, message):
     userid = message.from_user.id if message.from_user else None
     if not userid:
-        return await message.reply(f"You are anonymous admin. Turn off anonymous admin and try again this command")
+        return await message.reply("<b>🕵️ Anonymous admin</b>\n\n<blockquote>Turn off anonymous admin, then send this command again.</blockquote>")
     chat_type = message.chat.type
     if chat_type == enums.ChatType.PRIVATE:
-        return await message.reply_text(f"<b>Hey {message.from_user.mention}, This command only works on groups !\n\n<u>Follow These Steps to Connect Shortener:</u>\n\n1. Add Me in Your Group with Full Admin Rights\n\n2. After Adding in Grp, Set your Shortener\n\nSend this command in your group\n\n—> /shortlink ""{your_shortener_website_name} {your_shortener_api}\n\n#Sample:-\n/shortlink kpslink.in CAACAgUAAxkBAAEJ4GtkyPgEzpIUC_DSmirN6eFWp4KInAACsQoAAoHSSFYub2D15dGHfy8E\n\nThat's it!!! Enjoy Earning Money 💲\n\n[[[ Trusted Earning Site - https://kpslink.in]]]\n\nIf you have any Doubts, Feel Free to Ask me - {OWNER_LNK}</b>")
+        return await message.reply_text(
+            f"<b>💰 Earn money with your group</b>\n\n"
+            f"Hey {message.from_user.mention}, this command works in groups only.\n\n"
+            f"<b>🚀 How to connect a shortener</b>\n"
+            f"1️⃣ Add me to your group with full admin rights\n"
+            f"2️⃣ Send this in your group:\n"
+            f"<code>/shortlink your_shortener_website your_shortener_api</code>\n\n"
+            f"<b>📌 Example</b>\n<code>/shortlink kpslink.in e3d82cdf8f9f4783c42170b515d1c271fb1c4500</code>\n\n"
+            f"<blockquote>✅ That's it! Enjoy earning 💲\n⭐ Trusted site: https://kpslink.in</blockquote>\n\n"
+            f"❓ Any doubt? Ask here ›  {OWNER_LNK}")
     elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
         grpid = message.chat.id
         title = message.chat.title
@@ -638,26 +647,26 @@ async def shortlink(bot, message):
     userid = message.from_user.id
     user = await bot.get_chat_member(grpid, userid)
     if user.status != enums.ChatMemberStatus.ADMINISTRATOR and user.status != enums.ChatMemberStatus.OWNER and userid not in ADMINS:
-        return await message.reply_text("<b>You don't have access to use this command!\n\nAdd Me to Your Own Group as Admin and Try This Command\n\nFor More PM Me With This Command</b>")
+        return await message.reply_text("<b>🚫 No access</b>\n\n<blockquote>Add me to your own group as admin, then try this command there.\nFor more help, message me in PM.</blockquote>")
     else:
         pass
     try:
         command, shortlink_url, api = data.split(" ")
     except:
-        return await message.reply_text("<b>Command Incomplete :(\n\nGive me a shortener website link and api along with the command !\n\nFormat: <code>/shortlink kpslink.in e3d82cdf8f9f4783c42170b515d1c271fb1c4500</code></b>")
-    reply = await message.reply_text("<b>Please Wait...</b>")
+        return await message.reply_text("<b>⚠️ Command incomplete</b>\n\n<blockquote>Send the shortener website and its API with the command.</blockquote>\n\n<b>📌 Format</b>\n<code>/shortlink kpslink.in e3d82cdf8f9f4783c42170b515d1c271fb1c4500</code>")
+    reply = await message.reply_text("<b>⏳ Please wait…</b>")
     shortlink_url = re.sub(r"https?://?", "", shortlink_url)
     shortlink_url = re.sub(r"[:/]", "", shortlink_url)
     await save_group_settings(grpid, 'shortlink', shortlink_url)
     await save_group_settings(grpid, 'shortlink_api', api)
     await save_group_settings(grpid, 'is_shortlink', True)
-    await reply.edit_text(f"<b>Successfully added shortlink API for {title}.\n\nCurrent Shortlink Website: <code>{shortlink_url}</code>\nCurrent API: <code>{api}</code></b>")
+    await reply.edit_text(f"<b>✅ Shortlink connected</b>\n\n<blockquote>👥 <b>Group</b> ›  {title}\n🌐 <b>Website</b> ›  <code>{shortlink_url}</code>\n🔑 <b>API</b> ›  <code>{api}</code></blockquote>\n\n💰 You will now earn on every file download.")
     
 @Client.on_message(filters.command("setshortlinkoff"))
 async def offshortlink(bot, message):
     chat_type = message.chat.type
     if chat_type == enums.ChatType.PRIVATE:
-        return await message.reply_text("I will Work Only in group")
+        return await message.reply_text("<b>👥 Groups only</b>\n\n<blockquote>Use this command in your own group.</blockquote>")
     elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
         grpid = message.chat.id
     else:
@@ -665,17 +674,17 @@ async def offshortlink(bot, message):
     userid = message.from_user.id
     user = await bot.get_chat_member(grpid, userid)
     if user.status != enums.ChatMemberStatus.ADMINISTRATOR and user.status != enums.ChatMemberStatus.OWNER and userid not in ADMINS:
-        return await message.reply_text("<b>You don't have access to use this command!\n\nAdd Me to Your Own Group as Admin and Try This Command\n\nFor More PM Me With This Command</b>")
+        return await message.reply_text("<b>🚫 No access</b>\n\n<blockquote>Add me to your own group as admin, then try this command there.\nFor more help, message me in PM.</blockquote>")
     else:
         pass
     await save_group_settings(grpid, 'is_shortlink', False)
-    return await message.reply_text("Successfully disabled shortlink")
+    return await message.reply_text("<b>⏸ Shortlink turned off</b>")
     
 @Client.on_message(filters.command("setshortlinkon"))
 async def onshortlink(bot, message):
     chat_type = message.chat.type
     if chat_type == enums.ChatType.PRIVATE:
-        return await message.reply_text("I will Work Only in group")
+        return await message.reply_text("<b>👥 Groups only</b>\n\n<blockquote>Use this command in your own group.</blockquote>")
     elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
         grpid = message.chat.id
     else:
@@ -683,23 +692,23 @@ async def onshortlink(bot, message):
     userid = message.from_user.id
     user = await bot.get_chat_member(grpid, userid)
     if user.status != enums.ChatMemberStatus.ADMINISTRATOR and user.status != enums.ChatMemberStatus.OWNER and userid not in ADMINS:
-        return await message.reply_text("<b>You don't have access to use this command!\n\nAdd Me to Your Own Group as Admin and Try This Command\n\nFor More PM Me With This Command</b>")
+        return await message.reply_text("<b>🚫 No access</b>\n\n<blockquote>Add me to your own group as admin, then try this command there.\nFor more help, message me in PM.</blockquote>")
     else:
         pass
     settings = await get_settings(grpid)
     if not settings['shortlink']:
-        return await message.reply_text("**First Add Your Shortlink Url And Api By /shortlink Command, Then Turn Me On.**")
+        return await message.reply_text("<b>⚠️ No shortener yet</b>\n\n<blockquote>Add your shortlink website and API with /shortlink first, then turn it on.</blockquote>")
     await save_group_settings(grpid, 'is_shortlink', True)
-    return await message.reply_text("Successfully enabled shortlink")
+    return await message.reply_text("<b>✅ Shortlink turned on</b> 💰")
 
 @Client.on_message(filters.command("shortlink_info"))
 async def showshortlink(bot, message):
     userid = message.from_user.id if message.from_user else None
     if not userid:
-        return await message.reply(f"You are anonymous admin. Turn off anonymous admin and try again this command")
+        return await message.reply("<b>🕵️ Anonymous admin</b>\n\n<blockquote>Turn off anonymous admin, then send this command again.</blockquote>")
     chat_type = message.chat.type
     if chat_type == enums.ChatType.PRIVATE:
-        return await message.reply_text(f"<b>Hey {message.from_user.mention}, This Command Only Works in Group\n\nTry this command in your own group, if you are using me in your group</b>")
+        return await message.reply_text(f"<b>👥 Groups only</b>\n\n<blockquote>Hey {message.from_user.mention}, try this command in your own group.</blockquote>")
     elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
         grpid = message.chat.id
     else:
@@ -708,33 +717,33 @@ async def showshortlink(bot, message):
     userid = message.from_user.id
     user = await bot.get_chat_member(grpid, userid)
     if user.status != enums.ChatMemberStatus.ADMINISTRATOR and user.status != enums.ChatMemberStatus.OWNER and userid not in ADMINS:
-        return await message.reply_text("<b>Tʜɪs ᴄᴏᴍᴍᴀɴᴅ Wᴏʀᴋs Oɴʟʏ Fᴏʀ ᴛʜɪs Gʀᴏᴜᴘ Oᴡɴᴇʀ/Aᴅᴍɪɴ\n\nTʀʏ ᴛʜɪs ᴄᴏᴍᴍᴀɴᴅ ɪɴ ʏᴏᴜʀ Oᴡɴ Gʀᴏᴜᴘ, Iғ Yᴏᴜ Aʀᴇ Usɪɴɢ Mᴇ Iɴ Yᴏᴜʀ Gʀᴏᴜᴘ</b>")
+        return await message.reply_text("<b>🚫 Admins only</b>\n\n<blockquote>This command works for the group owner and admins.</blockquote>")
     else:
         settings = await get_settings(chat_id) #fetching settings for group
         if 'shortlink' in settings.keys() and 'tutorial' in settings.keys():
             su = settings['shortlink']
             sa = settings['shortlink_api']
             st = settings['tutorial']
-            return await message.reply_text(f"<b>Shortlink Website: <code>{su}</code>\n\nApi: <code>{sa}</code>\n\nTutorial: <code>{st}</code></b>")
+            return await message.reply_text(f"<b>💰 Earning setup</b>\n\n<blockquote>🌐 <b>Website</b> ›  <code>{su}</code>\n🔑 <b>API</b> ›  <code>{sa}</code>\n🎬 <b>Tutorial</b> ›  <code>{st}</code></blockquote>")
         elif 'shortlink' in settings.keys() and 'tutorial' not in settings.keys():
             su = settings['shortlink']
             sa = settings['shortlink_api']
-            return await message.reply_text(f"<b>Shortener Website: <code>{su}</code>\n\nApi: <code>{sa}</code>\n\nTutorial Link Not Connected\n\nYou can Connect Using /set_tutorial command</b>")
+            return await message.reply_text(f"<b>💰 Earning setup</b>\n\n<blockquote>🌐 <b>Website</b> ›  <code>{su}</code>\n🔑 <b>API</b> ›  <code>{sa}</code>\n🎬 <b>Tutorial</b> ›  not connected</blockquote>\n\n💡 Add one with /set_tutorial")
         elif 'shortlink' not in settings.keys() and 'tutorial' in settings.keys():
             st = settings['tutorial']
-            return await message.reply_text(f"<b>Tutorial: <code>{st}</code>\n\nShortener Url Not Connected\n\nYou can Connect Using /shortlink command</b>")
+            return await message.reply_text(f"<b>💰 Earning setup</b>\n\n<blockquote>🌐 <b>Website</b> ›  not connected\n🎬 <b>Tutorial</b> ›  <code>{st}</code></blockquote>\n\n💡 Connect a shortener with /shortlink")
         else:
-            return await message.reply_text("Shortener url and Tutorial Link Not Connected. Check this commands, /shortlink and /set_tutorial")
+            return await message.reply_text("<b>💰 Earning setup</b>\n\n<blockquote>🌐 Shortener ›  not connected\n🎬 Tutorial ›  not connected</blockquote>\n\n💡 Use /shortlink and /set_tutorial")
         
 
 @Client.on_message(filters.command("set_tutorial"))
 async def settutorial(bot, message):
     userid = message.from_user.id if message.from_user else None
     if not userid:
-        return await message.reply(f"You are anonymous admin. Turn off anonymous admin and try again this command")
+        return await message.reply("<b>🕵️ Anonymous admin</b>\n\n<blockquote>Turn off anonymous admin, then send this command again.</blockquote>")
     chat_type = message.chat.type
     if chat_type == enums.ChatType.PRIVATE:
-        return await message.reply_text("This Command Work Only in group\n\nTry it in your own group")
+        return await message.reply_text("<b>👥 Groups only</b>\n\n<blockquote>Try this command in your own group.</blockquote>")
     elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
         grpid = message.chat.id
         title = message.chat.title
@@ -747,24 +756,24 @@ async def settutorial(bot, message):
     else:
         pass
     if len(message.command) == 1:
-        return await message.reply("<b>Give me a tutorial link along with this command\n\nCommand Usage: /set_tutorial your tutorial link</b>")
+        return await message.reply("<b>⚠️ Tutorial link missing</b>\n\n<b>📌 Usage</b>\n<code>/set_tutorial your_tutorial_link</code>")
     elif len(message.command) == 2:
-        reply = await message.reply_text("<b>Please Wait...</b>")
+        reply = await message.reply_text("<b>⏳ Please wait…</b>")
         tutorial = message.command[1]
         await save_group_settings(grpid, 'tutorial', tutorial)
         await save_group_settings(grpid, 'is_tutorial', True)
-        await reply.edit_text(f"<b>Successfully Added Tutorial\n\nHere is your tutorial link for your group {title} - <code>{tutorial}</code></b>")
+        await reply.edit_text(f"<b>✅ Tutorial added</b>\n\n<blockquote>👥 <b>Group</b> ›  {title}\n🎬 <b>Link</b> ›  <code>{tutorial}</code></blockquote>")
     else:
-        return await message.reply("<b>You entered Incorrect Format\n\nFormat: /set_tutorial your tutorial link</b>")
+        return await message.reply("<b>⚠️ Wrong format</b>\n\n<b>📌 Usage</b>\n<code>/set_tutorial your_tutorial_link</code>")
 
 @Client.on_message(filters.command("remove_tutorial"))
 async def removetutorial(bot, message):
     userid = message.from_user.id if message.from_user else None
     if not userid:
-        return await message.reply(f"You are anonymous admin. Turn off anonymous admin and try again this command")
+        return await message.reply("<b>🕵️ Anonymous admin</b>\n\n<blockquote>Turn off anonymous admin, then send this command again.</blockquote>")
     chat_type = message.chat.type
     if chat_type == enums.ChatType.PRIVATE:
-        return await message.reply_text("This Command Work Only in group\n\nTry it in your own group")
+        return await message.reply_text("<b>👥 Groups only</b>\n\n<blockquote>Try this command in your own group.</blockquote>")
     elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
         grpid = message.chat.id
     else:
@@ -775,10 +784,10 @@ async def removetutorial(bot, message):
         return
     else:
         pass
-    reply = await message.reply_text("<b>Please Wait...</b>")
+    reply = await message.reply_text("<b>⏳ Please wait…</b>")
     await save_group_settings(grpid, 'tutorial', "")
     await save_group_settings(grpid, 'is_tutorial', False)
-    await reply.edit_text(f"<b>Successfully Removed Your Tutorial Link!!!</b>")
+    await reply.edit_text("<b>🗑 Tutorial removed</b>")
 
 @Client.on_message(filters.command("restart") & filters.user(ADMINS))
 async def stop_button(bot, message):
@@ -791,10 +800,10 @@ async def stop_button(bot, message):
 async def nofsub(client, message):
     userid = message.from_user.id if message.from_user else None
     if not userid:
-        return await message.reply(f"<b>You are anonymous admin. Turn off anonymous admin and try again this command</b>")
+        return await message.reply("<b>🕵️ Anonymous admin</b>\n\n<blockquote>Turn off anonymous admin, then send this command again.</blockquote>")
     chat_type = message.chat.type
     if chat_type == enums.ChatType.PRIVATE:
-        return await message.reply_text("<b>This Command Work Only in group\n\nTry it in your own group</b>")
+        return await message.reply_text("<b>👥 Groups only</b>\n\n<blockquote>Try this command in your own group.</blockquote>")
     elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
         grpid = message.chat.id
         title = message.chat.title
@@ -813,10 +822,10 @@ async def nofsub(client, message):
 async def fsub(client, message):
     userid = message.from_user.id if message.from_user else None
     if not userid:
-        return await message.reply(f"<b>You are anonymous admin. Turn off anonymous admin and try again this command</b>")
+        return await message.reply("<b>🕵️ Anonymous admin</b>\n\n<blockquote>Turn off anonymous admin, then send this command again.</blockquote>")
     chat_type = message.chat.type
     if chat_type == enums.ChatType.PRIVATE:
-        return await message.reply_text("<b>This Command Work Only in group\n\nTry it in your own group</b>")
+        return await message.reply_text("<b>👥 Groups only</b>\n\n<blockquote>Try this command in your own group.</blockquote>")
     elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
         grpid = message.chat.id
         title = message.chat.title

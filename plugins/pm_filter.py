@@ -199,10 +199,13 @@ async def build_caption(settings, files, message, user, search, started):
             except Exception as e:  # a broken custom template must not break search
                 logger.warning("Bad TMDB template: %r", e)
     if cap is None:
-        cap = (f"<b>Tʜᴇ Rᴇꜱᴜʟᴛꜱ Fᴏʀ ☞ {safe}\n\nRᴇǫᴜᴇsᴛᴇᴅ Bʏ ☞ {mention}\n\nʀᴇsᴜʟᴛ sʜᴏᴡ ɪɴ ☞ {seconds} sᴇᴄᴏɴᴅs\n\n"
-               f"ᴘᴏᴡᴇʀᴇᴅ ʙʏ ☞ : {html.escape(message.chat.title or temp.B_NAME or 'Bot')} \n\n⚠️ ᴀꜰᴛᴇʀ 5 ᴍɪɴᴜᴛᴇꜱ ᴛʜɪꜱ ᴍᴇꜱꜱᴀɢᴇ ᴡɪʟʟ ʙᴇ ᴀᴜᴛᴏᴍᴀᴛɪᴄᴀʟʟʏ ᴅᴇʟᴇᴛᴇᴅ 🗑️\n\n</b>")
+        cap = (f"<b>🔎 Results for</b> <i>{safe}</i>\n\n"
+               f"<blockquote>👤 <b>Requested by</b> ›  {mention}\n"
+               f"⚡ <b>Found in</b> ›  {seconds}s\n"
+               f"🤖 <b>Powered by</b> ›  {html.escape(message.chat.title or temp.B_NAME or 'Bot')}</blockquote>\n\n"
+               f"<i>🗑 This message is deleted after 5 minutes</i>\n\n")
     if not settings["button"]:
-        cap += "<b><u>🍿 Your Movie Files 👇</u></b>\n\n" + "".join(
+        cap += "<b>🍿 Your files 👇</b>\n\n" + "".join(
             f"<b>📁 <a href='https://telegram.me/{temp.U_NAME}?start=files_{f['file_id']}'>[{get_size(f['file_size'])}] "
             f"{html.escape(clean_name(f['file_name']), quote=False)}</a></b>\n\n" for f in files)
     return cap, tmdb
@@ -213,7 +216,7 @@ async def give_filter(client, message):
     if message.chat.id == SUPPORT_CHAT_ID:
         _, _, total = await get_search_results(message.chat.id, message.text.lower(), max_results=1, filter=True)
         if total and message.from_user:
-            await message.reply_text(f"<b>Hᴇʏ {message.from_user.mention}, {total} ʀᴇsᴜʟᴛs ᴀʀᴇ ғᴏᴜɴᴅ ɪɴ ᴍʏ ᴅᴀᴛᴀʙᴀsᴇ ғᴏʀ ʏᴏᴜʀ ᴏ̨ᴜᴇʀʏ {html.escape(message.text)}. \n\nTʜɪs ɪs ᴀ sᴜᴘᴘᴏʀᴛ ɢʀᴏᴜᴘ sᴏ ᴛʜᴀᴛ ʏᴏᴜ ᴄᴀɴ'ᴛ ɢᴇᴛ ғɪʟᴇs ғʀᴏᴍ ʜᴇʀᴇ...\n\nJᴏɪɴ ᴀɴᴅ Sᴇᴀʀᴄʜ Hᴇʀᴇ - {GRP_LNK}</b>")
+            await message.reply_text(f"<b>👋 Hey {message.from_user.mention}!</b>\n\n<blockquote>🔎 I found <b>{total}</b> results for <i>{html.escape(message.text)}</i>.\nThis is a support group, so files are not sent here.</blockquote>\n\n🚀 <b>Join and search here</b> ›  {GRP_LNK}")
         return
     settings = await get_settings(message.chat.id)
     if settings['fsub'] and message.from_user:
@@ -222,7 +225,7 @@ async def give_filter(client, message):
             if btn:
                 btn.append([InlineKeyboardButton("Unmute Me 🔕", callback_data=f"unmuteme#{message.from_user.id}")])
                 await client.restrict_chat_member(message.chat.id, message.from_user.id, ChatPermissions(can_send_messages=False))
-                await message.reply_photo(photo=random.choice(PICS), caption=f"👋 Hello {message.from_user.mention},\n\nPlease join the channel then click on unmute me button. 😇", reply_markup=InlineKeyboardMarkup(btn), parse_mode=enums.ParseMode.HTML)
+                await message.reply_photo(photo=random.choice(PICS), caption=f"<b>👋 Hello {message.from_user.mention}!</b>\n\n<blockquote>📢 Please join the channel, then tap <b>Unmute Me</b> 😇</blockquote>", reply_markup=InlineKeyboardMarkup(btn), parse_mode=enums.ParseMode.HTML)
                 return
         except Exception as e:
             logger.exception(e)
@@ -231,7 +234,7 @@ async def give_filter(client, message):
     if sent and settings.get('auto_delete', True):
         delete_later(300 if auto else 600, *sent)
     if auto and searchable(message.text):
-        reply_msg = await message.reply_text(f"<b><i>Searching For {html.escape(message.text)} 🔍</i></b>")
+        reply_msg = await message.reply_text(f"<b>🔍 Searching for</b> <i>{html.escape(message.text)}</i> <b>…</b>")
         await auto_filter(client, message.text, message, reply_msg, True, settings=settings)
 
 
@@ -240,7 +243,7 @@ async def pm_text(bot, message):
     content = message.text
     if not PM_SEARCH or content.startswith("#") or not searchable(content):
         return
-    reply_msg = await message.reply_text(f"<b><i>Searching For {html.escape(content)} 🔍</i></b>")
+    reply_msg = await message.reply_text(f"<b>🔍 Searching for</b> <i>{html.escape(content)}</i> <b>…</b>")
     await auto_filter(bot, content, message, reply_msg, True)
 
 
@@ -290,7 +293,7 @@ async def next_page(bot, query):
     settings = await get_settings(query.message.chat.id)
     files, n_offset, total = await get_search_results(query.message.chat.id, search, offset=offset, max_results=per_page(settings), filter=True)
     if not files:
-        return await query.answer("No more files.")
+        return await query.answer("📭 No more files.")
     await show_results(query, key, search, settings, files, total, started, offset=offset, n_offset=n_offset)
     await query.answer()
 
@@ -316,7 +319,7 @@ async def advantage_spoll_choker(bot, query):
         return
     files, offset, total = await get_search_results(query.message.chat.id, movie, max_results=per_page(settings), filter=True)
     if files:
-        reply_msg = await query.message.edit_text(f"<b><i>Searching For {html.escape(movie)} 🔍</i></b>")
+        reply_msg = await query.message.edit_text(f"<b>🔍 Searching for</b> <i>{html.escape(movie)}</i> <b>…</b>")
         await auto_filter(bot, movie, query, reply_msg, True, (movie, files, offset, total), settings=settings)
     else:
         if NO_RESULTS_MSG:
@@ -1026,7 +1029,7 @@ async def auto_filter(client, name, msg, reply_msg, ai_search, spoll=False, sett
             if settings["spell_check"]:
                 return await advantage_spell_chok(client, name, msg, reply_msg, ai_search)
             # the bot sends HTML: markdown stars were shown as text, and an unescaped < in a query broke the message
-            notice = await reply_msg.edit_text(f"<b>⚠️ No File Found For Your Query - {html.escape(name)}\nMake Sure Spelling Is Correct.</b>")
+            notice = await reply_msg.edit_text(f"<b>😕 No files found for</b> <i>{html.escape(name)}</i>\n\n<blockquote>✅ Check the spelling and try again</blockquote>")
             if settings.get('auto_delete', True):
                 delete_later(60, notice)
             return notice

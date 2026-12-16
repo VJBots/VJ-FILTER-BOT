@@ -101,7 +101,7 @@ def home():
     rows += [[Button("📊 Stats", callback_data="pnl:stats"), Button("🗄 Databases", callback_data="pnl:dbs")],
              [Button("🔄 Restart to apply", callback_data="pnl:restart")],
              [Button("✖️ Close", callback_data="pnl:close")]]
-    return "<b>👑 Owner panel</b>\n\nChanges are saved at once and work after a restart.", Markup(rows)
+    return "<b>👑 Owner Panel</b>\n\n<blockquote>💾 Changes are saved at once\n🔄 They work after a restart</blockquote>", Markup(rows)
 
 
 def group_page(group):
@@ -114,7 +114,7 @@ def group_page(group):
         else:
             buttons.append(Button(name, callback_data=f"pnl:v:{name}", style=enums.ButtonStyle.PRIMARY))
     rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
-    text = f"<b>{group}</b>"
+    text = f"<b>⚙️ {group}</b>"
     pending = [n for n, k in GROUPS[group].items() if k == "bool" and is_on(n) != bool(getattr(info, n, False))]
     if pending:
         text += "\n\n🔄 Waiting for a restart: " + ", ".join(f"<code>{n}</code>" for n in pending)

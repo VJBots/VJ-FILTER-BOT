@@ -34,7 +34,7 @@ def menu_page(user_id, page=0):
     page %= pages
     shown = features[page * PER_PAGE:(page + 1) * PER_PAGE]
 
-    text = HOME_TEXT + "\n" + "\n".join(f"<b>{f['label']}</b> - {f['summary']}" for f in shown)
+    text = HOME_TEXT + "\n" + "\n".join(f"▸ <b>{f['label']}</b>  ›  <i>{f['summary']}</i>" for f in shown)
     buttons = [_button(f["label"], f"hm:f:{f['id']}") for f in shown]
     rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
     rows.append([
@@ -65,7 +65,7 @@ def feature_page(user_id, key):
         rows.append([_button("🎁 My invite link", "referral")])
     rows.append([_button("⟸ Back", f"hm:f:{previous['id']}"), _button("Next ⟹", f"hm:f:{following['id']}")])
     rows.append([_button("☰ All features", f"hm:p:{index // PER_PAGE}"), _button("🏠 Home", "start")])
-    return f"<b>{feature['label']}</b>\n\n{feature['text']}", InlineKeyboardMarkup(rows)
+    return f"<b>{feature['label']}</b>\n<i>{feature['summary']}</i>\n\n{feature['text']}", InlineKeyboardMarkup(rows)
 
 
 @Client.on_message(filters.command(["help", "features"]) & filters.incoming)
