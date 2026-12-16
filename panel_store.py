@@ -14,10 +14,19 @@ from pymongo import MongoClient
 logger = logging.getLogger(__name__)
 LOCKED = ()  # names that can not be changed from the bot
 URL_LISTS = ("DATABASE_URIS", "FILE_DB_URIS")  # saved values here are ADDED to env / config.py
+# old name -> new name, so existing config, environment variables and saved panel values keep working
+OLD_NAMES = {'URL': 'STREAM_URL', 'REFERAL_COUNT': 'REFERRAL_COUNT', 'REFERAL_PREMEIUM_TIME': 'REFERRAL_PREMIUM_TIME', 'MELCOW_NEW_USERS': 'WELCOME_NEW_USERS', 'AUTO_FFILTER': 'AUTO_FILTER', 'MAX_B_TN': 'BUTTONS_PER_PAGE', 'MAX_BTN': 'USE_10_BUTTONS', 'BUTTON_MODE': 'RESULT_BUTTONS', 'MAX_LIST_ELM': 'MAX_LIST_ITEMS', 'MSG_ALRT': 'BUTTON_ALERT_TEXT', 'CHNL_LNK': 'UPDATES_CHANNEL_LINK', 'GRP_LNK': 'GROUP_LINK', 'OWNER_LNK': 'OWNER_LINK', 'CHANNELS': 'FILE_CHANNELS', 'PICS': 'START_PICTURES', 'TUTORIAL': 'SHORTLINK_TUTORIAL', 'IS_TUTORIAL': 'SHOW_TUTORIAL_BUTTON'}
 _collection = None
 _doc = None  # the saved document, kept in memory: reading it must never wait for MongoDB
 _lock = threading.Lock()
 base = {}  # env / config.py values, before the panel's changes
+
+
+def new_names(values):
+    """Translate old setting names. A value under the new name wins."""
+    result = {OLD_NAMES[k]: v for k, v in values.items() if k in OLD_NAMES}
+    result.update({k: v for k, v in values.items() if k not in OLD_NAMES})
+    return result
 
 
 def split_urls(text):
@@ -55,7 +64,8 @@ def apply(environ):
             else:
                 doc["boots"] = 1
             _write(doc)
-        doc.setdefault("values", {})
+        doc["values"] = new_names(doc.get("values", {}))
+        doc["previous"] = new_names(doc.get("previous", {}))
         _doc = doc
     except Exception as e:
         _collection = None

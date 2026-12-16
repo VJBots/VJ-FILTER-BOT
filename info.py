@@ -11,11 +11,11 @@ import panel_store
 from Script import script 
 
 # Values come from config.py; a non-empty environment variable overrides them.
-environ = {k: str(v).strip() for k, v in vars(_config).items() if k.isupper() and str(v).strip()}
-environ.update({k: v for k, v in os.environ.items() if v.strip()})
+environ = panel_store.new_names({k: str(v).strip() for k, v in vars(_config).items() if k.isupper() and str(v).strip()})
+environ.update(panel_store.new_names({k: v for k, v in os.environ.items() if v.strip()}))
 panel_store.apply(environ)  # changes made by the owner in the bot
 
-_REQUIRED = ('API_ID', 'API_HASH', 'BOT_TOKEN', 'ADMINS', 'LOG_CHANNEL', 'CHANNELS', 'DATABASE_URIS', 'FILE_DB_URIS')
+_REQUIRED = ('API_ID', 'API_HASH', 'BOT_TOKEN', 'ADMINS', 'LOG_CHANNEL', 'FILE_CHANNELS', 'DATABASE_URIS', 'FILE_DB_URIS')
 _missing = [k for k in _REQUIRED if k not in environ]
 if _missing:
     raise SystemExit("Missing required values: " + ", ".join(_missing) + ". Fill them in config.py or set them as environment variables.")
@@ -36,7 +36,7 @@ BOT_TOKEN = environ.get('BOT_TOKEN', "")
 
 
 # This Pictures Is For Start Message Picture, You Can Add Multiple By Giving One Space Between Each.
-PICS = (environ.get('PICS', 'https://i.ibb.co/dJ0gpJf1/photo-2025-06-16-12-07-05-7516517596376596504.jpg')).split()
+START_PICTURES = (environ.get('START_PICTURES', 'https://i.ibb.co/dJ0gpJf1/photo-2025-06-16-12-07-05-7516517596376596504.jpg')).split()
 
 
 # Admins & Users
@@ -52,23 +52,7 @@ AUTH_USERS = (auth_users + ADMINS) if auth_users else []
 LOG_CHANNEL = int(environ.get('LOG_CHANNEL', ''))
 
 # This Is File Channel Where You Upload Your File Then Bot Automatically Save It In Database 
-CHANNELS = [int(ch) if id_pattern.search(ch) else ch for ch in environ.get('CHANNELS', '').split()]  # For Multiple Id Use One Space Between Each.
-
-# auth_channel means force subscribe channel.
-# if REQUEST_TO_JOIN_MODE is true then force subscribe work like request to join fsub, else if false then work like normal fsub.
-REQUEST_TO_JOIN_MODE = _flag('REQUEST_TO_JOIN_MODE', False) # Set True Or False
-TRY_AGAIN_BTN = _flag('TRY_AGAIN_BTN', False) # Set True Or False (This try again button is only for request to join fsub not for normal fsub)
-
-# This Is Force Subscribe Channel, also known as Auth Channel 
-auth_channel = environ.get('AUTH_CHANNEL', '') # give your force subscribe channel id here else leave it blank
-AUTH_CHANNEL = int(auth_channel) if auth_channel and id_pattern.search(auth_channel) else None
-
-# This Channel Is For When User Request Any File Name With command or hashtag like - /request or #request
-reqst_channel = environ.get('REQST_CHANNEL', '')
-REQST_CHANNEL = int(reqst_channel) if reqst_channel and id_pattern.search(reqst_channel) else None
-
-# This Channel Is For Index Request 
-INDEX_REQ_CHANNEL = int(environ.get('INDEX_REQ_CHANNEL', LOG_CHANNEL))
+FILE_CHANNELS = [int(ch) if id_pattern.search(ch) else ch for ch in environ.get('FILE_CHANNELS', '').split()]  # For Multiple Id Use One Space Between Each.
 
 # This Is Your Bot Support Group Id , Here Bot Will Not Give File Because This Is Support Group.
 support_chat_id = environ.get('SUPPORT_CHAT_ID', '')
@@ -92,8 +76,8 @@ DB_LIMIT_MB = float(environ.get('DB_LIMIT_MB', '450'))
 PREMIUM_MODE = _flag('PREMIUM_MODE', False)
 REFERRAL_MODE = _flag('REFERRAL_MODE', False)
 
-REFERAL_COUNT = int(environ.get('REFERAL_COUNT', '20'))  # invites needed for the reward
-REFERAL_PREMEIUM_TIME = environ.get('REFERAL_PREMEIUM_TIME', '1month')  # reward: 1day, 1month ...
+REFERRAL_COUNT = int(environ.get('REFERRAL_COUNT', '20'))  # invites needed for the reward
+REFERRAL_PREMIUM_TIME = environ.get('REFERRAL_PREMIUM_TIME', '1month')  # reward: 1day, 1month ...
 PAYMENT_QR = environ.get('PAYMENT_QR', 'https://graph.org/file/ce1723991756e48c35aa1.jpg') # payment code picture url.
 PAYMENT_TEXT = environ.get('PAYMENT_TEXT', """<b>💎 PREMIUM PLANS</b>
 
@@ -116,24 +100,24 @@ PUBLIC_FILE_CHANNEL = environ.get('PUBLIC_FILE_CHANNEL', '') # Public Channel Us
 
 # Links
 FILE_PREFIX = environ.get('FILE_PREFIX', '')
-GRP_LNK = environ.get('GRP_LNK', 'https://t.me/vj_bot_disscussion')
-CHNL_LNK = environ.get('CHNL_LNK', 'https://t.me/vj_bots')
+GROUP_LINK = environ.get('GROUP_LINK', 'https://t.me/vj_bot_disscussion')
+UPDATES_CHANNEL_LINK = environ.get('UPDATES_CHANNEL_LINK', 'https://t.me/vj_bots')
 SUPPORT_CHAT = environ.get('SUPPORT_CHAT', 'vj_bot_disscussion') # Support Chat Link Without https:// or @
-OWNER_LNK = environ.get('OWNER_LNK', 'https://t.me/kingvj01')
+OWNER_LINK = environ.get('OWNER_LINK', 'https://t.me/kingvj01')
 
 # True Or False
 AI_SPELL_CHECK = _flag('AI_SPELL_CHECK', False)
 PM_SEARCH = _flag('PM_SEARCH', False)
-BUTTON_MODE = _flag('BUTTON_MODE', True)
-MAX_BTN = _flag('MAX_BTN', True)
-IS_TUTORIAL = _flag('IS_TUTORIAL', False)
+RESULT_BUTTONS = _flag('RESULT_BUTTONS', True)
+USE_10_BUTTONS = _flag('USE_10_BUTTONS', True)
+SHOW_TUTORIAL_BUTTON = _flag('SHOW_TUTORIAL_BUTTON', False)
 TMDB = _flag('TMDB')
 TMDB_API_KEY = environ.get('TMDB_API_KEY', '').strip()
-AUTO_FFILTER = _flag('AUTO_FFILTER', False)
+AUTO_FILTER = _flag('AUTO_FILTER', False)
 AUTO_DELETE = _flag('AUTO_DELETE', False)
 LONG_TMDB_DESCRIPTION = _flag("LONG_TMDB_DESCRIPTION")
 SPELL_CHECK_REPLY = _flag("SPELL_CHECK_REPLY", False)
-MELCOW_NEW_USERS = _flag('MELCOW_NEW_USERS', False)
+WELCOME_NEW_USERS = _flag('WELCOME_NEW_USERS', False)
 PROTECT_CONTENT = _flag('PROTECT_CONTENT', False)
 PUBLIC_FILE_STORE = _flag('PUBLIC_FILE_STORE', False)
 NO_RESULTS_MSG = _flag("NO_RESULTS_MSG", False)
@@ -162,18 +146,18 @@ VERIFY_TIME = _duration('VERIFY_TIME', '24hour')  # in seconds
 SHORTLINK_MODE = _flag('SHORTLINK_MODE', False) # Set True Or False
 SHORTLINK_URL = environ.get('SHORTLINK_URL', '')
 SHORTLINK_API = environ.get('SHORTLINK_API', '')
-TUTORIAL = environ.get('TUTORIAL', '') # How Open Shortner Link Video Link , Channel Link Where You Upload Your Video.
+SHORTLINK_TUTORIAL = environ.get('SHORTLINK_TUTORIAL', '') # How Open Shortner Link Video Link , Channel Link Where You Upload Your Video.
 
 
 # Others
 CACHE_TIME = int(environ.get('CACHE_TIME', 1800))
-MAX_B_TN = environ.get("MAX_B_TN", "5")
+BUTTONS_PER_PAGE = environ.get("BUTTONS_PER_PAGE", "5")
 PORT = int(environ.get("PORT", "8080"))
-MSG_ALRT = environ.get('MSG_ALRT', 'Hello My Dear Friends ❤️')
+BUTTON_ALERT_TEXT = environ.get('BUTTON_ALERT_TEXT', 'Hello My Dear Friends ❤️')
 CUSTOM_FILE_CAPTION = environ.get("CUSTOM_FILE_CAPTION", f"{script.CAPTION}")
 BATCH_FILE_CAPTION = environ.get("BATCH_FILE_CAPTION", CUSTOM_FILE_CAPTION)
 TMDB_TEMPLATE = environ.get("TMDB_TEMPLATE", f"{script.TMDB_TEMPLATE_TXT}")
-MAX_LIST_ELM = environ.get("MAX_LIST_ELM", None)
+MAX_LIST_ITEMS = environ.get("MAX_LIST_ITEMS", None)
 
 
 # Choose Option Settings 
@@ -201,13 +185,13 @@ if 'DYNO' in environ:
 else:
     ON_HEROKU = False
 # Public address of this bot's web server, e.g. https://my-app.onrender.com
-# Render and Koyeb provide it automatically; on Heroku / VPS you must set URL.
-URL = (environ.get("URL") or environ.get("RENDER_EXTERNAL_URL") or environ.get("KOYEB_PUBLIC_DOMAIN") or "").strip()
-# Links are built as f"{URL}watch/..." so it needs a scheme and a trailing slash.
-if URL:
-    if not URL.startswith(("http://", "https://")):
-        URL = "https://" + URL
-    URL = URL.rstrip("/") + "/"
+# Render and Koyeb provide it automatically; on Heroku / VPS you must set STREAM_URL.
+STREAM_URL = (environ.get("STREAM_URL") or environ.get("RENDER_EXTERNAL_URL") or environ.get("KOYEB_PUBLIC_DOMAIN") or "").strip()
+# Links are built as f"{STREAM_URL}watch/..." so it needs a scheme and a trailing slash.
+if STREAM_URL:
+    if not STREAM_URL.startswith(("http://", "https://")):
+        STREAM_URL = "https://" + STREAM_URL
+    STREAM_URL = STREAM_URL.rstrip("/") + "/"
 
 
 # Rename Info : If True Then Bot Rename File Else Not

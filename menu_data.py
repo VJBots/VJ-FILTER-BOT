@@ -95,12 +95,6 @@ _add("settings", "⚙️ Settings", "change group options", """For group admins.
 /settings - turn options on or off
 /set_template text - change how movie details look""")
 
-_add("fsub", "📢 Force sub", "members must join first", """Ask your group members to join your channel before they get files. Make me admin in that channel.
-
-Send in your group:
-/fsub channel_id - turn on (several IDs: leave a space between)
-/nofsub - turn off""")
-
 _add("earn", "💰 Earn money", "shortlinks for your group", """Earn from a link shortener when members of your group open files.
 
 <b>Send these in your group</b>
@@ -143,14 +137,6 @@ _add("caption", "🏷 Caption", "caption for renamed files", """/set_caption tex
 /del_caption - delete it
 
 You can use {filename}, {filesize} and {duration} in the text.""", RENAME_MODE, "RENAME_MODE")
-
-_add("song", "🎵 Song", "download a song", """Works in my private chat.
-
-/song name - example: <code>/song vaa vaathi</code>
-/mp3 name - same thing""")
-
-_add("video", "📹 YouTube", "download a video", """/video youtube_link - download the video
-/mp4 youtube_link - same thing""")
 
 _add("tts", "🔊 Text to voice", "hear your text", """/tts - then send your text, and I reply with audio.""")
 
@@ -234,6 +220,7 @@ _add("a_server", "🖥 Server", "logs, premium, restart", """/logs - recent erro
 /restart - restart me
 /add_premium user_id time - example: <code>/add_premium 123 1month</code>
 /remove_premium user_id
+/forcesub - force subscribe channels
 /totalrequests - pending join requests
 /purgerequests - clear them""", admin=True)
 
@@ -260,8 +247,6 @@ PRIVATE_COMMANDS = [
     ("plink", "Protected link for one file"),
     ("batch", "Link for many files"),
     ("pbatch", "Protected link for many files"),
-    ("song", "Download a song"),
-    ("video", "Download a YouTube video"),
     ("tts", "Text to voice"),
     ("telegraph", "Photo or video to link"),
     ("paste", "Text to link"),
@@ -309,7 +294,6 @@ GROUP_COMMANDS = [
     ("tmdb", "Movie or series details"),
     ("id", "Show IDs"),
     ("info", "User details"),
-    ("video", "Download a YouTube video"),
     ("paste", "Text to link"),
     ("dice", "Roll a dice"),
     ("ping", "Check speed"),
@@ -324,8 +308,6 @@ GROUP_ADMIN_COMMANDS = [
     ("del", "Delete a filter"),
     ("delall", "Delete all filters"),
     ("set_template", "Change movie info layout"),
-    ("fsub", "Set force subscribe"),
-    ("nofsub", "Remove force subscribe"),
     ("shortlink", "Connect your shortener"),
     ("setshortlinkon", "Turn shortlink on"),
     ("setshortlinkoff", "Turn shortlink off"),

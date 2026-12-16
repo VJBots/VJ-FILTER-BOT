@@ -1,0 +1,92 @@
+"""Every setting shown in /panel: section -> {NAME: (kind, title, explanation, example)}.
+
+To change a label or an explanation, edit only this file.
+kind: bool, int, id, ids, text, secret, token, duration, reward
+"""
+
+GROUP_NOTE = " This is the default for groups; each group can change it in its own settings."
+
+SECTIONS = {
+    "🔎 Search": {
+        "AUTO_FILTER": ("bool", "Auto filter", "Bot replies with matching files when someone types a movie name in a group." + GROUP_NOTE, ""),
+        "PM_SEARCH": ("bool", "Search in private chat", "Users can also search files by messaging the bot privately.", ""),
+        "RESULT_BUTTONS": ("bool", "Results as buttons", "ON: each file is a button. OFF: files are listed as text links." + GROUP_NOTE, ""),
+        "USE_10_BUTTONS": ("bool", "10 results per page", "ON: 10 files per page. OFF: uses the number in 'Results per page'." + GROUP_NOTE, ""),
+        "BUTTONS_PER_PAGE": ("int", "Results per page", "Files per page when '10 results per page' is OFF, and in clone bots.", "5"),
+        "USE_CAPTION_FILTER": ("bool", "Search in captions", "Search the file caption as well as the file name.", ""),
+        "SPELL_CHECK_REPLY": ("bool", "Spelling suggestions", "When nothing is found, suggest the correct movie names." + GROUP_NOTE, ""),
+        "AI_SPELL_CHECK": ("bool", "Auto spelling correction", "Corrects a wrongly typed movie name and searches again by itself.", ""),
+        "NO_RESULTS_MSG": ("bool", "Report missing files", "Sends a note to the log channel when a search finds nothing.", ""),
+    },
+    "⚙️ Features": {
+        "TMDB": ("bool", "Movie info and poster", "Shows poster, rating and genre from TMDB. Needs the TMDB key." + GROUP_NOTE, ""),
+        "LONG_TMDB_DESCRIPTION": ("bool", "Long movie story", "Show up to 800 characters of the story instead of 300.", ""),
+        "TMDB_API_KEY": ("secret", "TMDB key", "API key from themoviedb.org, needed for movie info.", ""),
+        "AUTO_DELETE": ("bool", "Auto delete results", "Deletes search results after a few minutes." + GROUP_NOTE, ""),
+        "PROTECT_CONTENT": ("bool", "Block forwarding", "Users cannot forward or save the files." + GROUP_NOTE, ""),
+        "WELCOME_NEW_USERS": ("bool", "Welcome message", "Greets new members who join a group." + GROUP_NOTE, ""),
+        "AUTO_APPROVE_MODE": ("bool", "Auto approve join requests", "Accepts channel and group join requests automatically.", ""),
+        "PUBLIC_FILE_STORE": ("bool", "File links for everyone", "ON: any user can create file store links. OFF: admins only.", ""),
+        "RENAME_MODE": ("bool", "File rename", "Lets users rename files with the bot.", ""),
+        "STREAM_MODE": ("bool", "Stream and download links", "Adds watch online and download links. Needs 'Stream URL'.", ""),
+        "STREAM_URL": ("text", "Stream URL", "Public web address of your bot's server, used to build stream and download links.", "https://my-app.onrender.com"),
+        "CLONE_MODE": ("bool", "Clone bots", "Users can create their own copy of this bot.", ""),
+        "PUBLIC_FILE_CHANNEL": ("text", "Clone file channel", "Public channel used to send files for clone bots. Username without @.", "MyFileChannel"),
+    },
+    "🔗 Verify & Shortlinks": {
+        "VERIFY": ("bool", "Token verification", "Users must pass a shortlink before getting files.", ""),
+        "VERIFY_TIME": ("duration", "Verification lasts", "How long before a user has to verify again.", "24hour"),
+        "VERIFY_SHORTLINK_URL": ("text", "Verify: shortener site", "Domain of the shortener used for verification.", "example.com"),
+        "VERIFY_SHORTLINK_API": ("secret", "Verify: shortener API key", "API key from that shortener's account page.", ""),
+        "VERIFY_TUTORIAL": ("text", "How-to-verify video", "Link to a video that shows users how to verify.", "https://t.me/yourchannel/10"),
+        "SHORTLINK_MODE": ("bool", "Shortlink on files", "File links open through your shortener." + GROUP_NOTE, ""),
+        "SHORTLINK_URL": ("text", "Files: shortener site", "Domain of the shortener used on file links.", "example.com"),
+        "SHORTLINK_API": ("secret", "Files: shortener API key", "API key from that shortener's account page.", ""),
+        "SHOW_TUTORIAL_BUTTON": ("bool", "Show tutorial button", "Shows a 'how to open the link' button." + GROUP_NOTE, ""),
+        "SHORTLINK_TUTORIAL": ("text", "How-to-open-link video", "Video that shows how to open a shortlink.", "https://t.me/yourchannel/11"),
+    },
+    "💎 Premium & Referral": {
+        "PREMIUM_MODE": ("bool", "Premium plans", "Turns on paid plans.", ""),
+        "PAYMENT_QR": ("text", "Payment QR picture", "Image link of your payment QR code.", "https://example.com/qr.jpg"),
+        "PAYMENT_TEXT": ("text", "Plans and payment text", "Message with your prices and UPI ID.", ""),
+        "REFERRAL_MODE": ("bool", "Referral reward", "Free premium for inviting new users.", ""),
+        "REFERRAL_COUNT": ("int", "Invites needed", "Number of new users someone must invite to get the reward.", "20"),
+        "REFERRAL_PREMIUM_TIME": ("reward", "Reward length", "How much free premium the reward gives.", "1month"),
+    },
+    "📺 Channels & Admins": {
+        "OWNER_ID": ("id", "Owner ID", "The only person who can open this panel. Changing it can lock you out.", "123456789"),
+        "ADMINS": ("ids", "Admin IDs", "Users with admin commands. Separate several with spaces.", "123456789 987654321"),
+        "AUTH_USERS": ("ids", "Inline search users", "If filled, only these users and admins can use inline search. Empty: everyone.", "123456789"),
+        "LOG_CHANNEL": ("id", "Log channel", "All logs come here: new users and groups, /request, index requests and missing files. Bot must be admin.", "-1001234567890"),
+        "FILE_CHANNELS": ("ids", "File channels", "Files posted here are saved to the database. Bot must be admin.", "-1001234567890"),
+        "FILE_STORE_CHANNEL": ("ids", "File store channels", "Channels used by the /batch file store.", "-1001234567890"),
+        "DELETE_CHANNELS": ("ids", "Delete channels", "Forward a file here to remove it from the database.", "-1001234567890"),
+        "SUPPORT_CHAT_ID": ("id", "Support group ID", "In this group the bot only counts results and sends no files.", "-1001234567890"),
+    },
+    "🎨 Branding": {
+        "START_PICTURES": ("text", "Start pictures", "Image links for the /start message. Separate several with spaces.", "https://example.com/a.jpg"),
+        "OWNER_LINK": ("text", "Owner link", "Where the 'Owner' and payment buttons go.", "https://t.me/your_username"),
+        "UPDATES_CHANNEL_LINK": ("text", "Updates channel link", "Where the 'Updates Channel' button goes.", "https://t.me/yourchannel"),
+        "GROUP_LINK": ("text", "Group link", "Where the 'Group' buttons go.", "https://t.me/yourgroup"),
+        "SUPPORT_CHAT": ("text", "Support group username", "Support group username, without @.", "yourgroup"),
+        "FILE_PREFIX": ("text", "File name tag", "Text added before file names.", "@YourChannel"),
+        "BUTTON_ALERT_TEXT": ("text", "Button popup text", "Small popup shown on some button taps.", "Search your own file"),
+        "CUSTOM_FILE_CAPTION": ("text", "File caption", "Caption under each sent file.", ""),
+        "BATCH_FILE_CAPTION": ("text", "Batch file caption", "Caption for files sent by /batch links.", ""),
+        "TMDB_TEMPLATE": ("text", "Movie info layout", "Template of the movie info message.", ""),
+    },
+    "🛠 Advanced": {
+        "BOT_TOKEN": ("token", "Bot token", "Token from @BotFather. A wrong one stops the bot.", ""),
+        "API_ID": ("int", "API ID", "Number from my.telegram.org.", ""),
+        "API_HASH": ("secret", "API hash", "Secret key from my.telegram.org.", ""),
+        "SESSION": ("text", "Session name", "Name of the bot's login session. Normally leave as is.", "TechVJBot"),
+        "DATABASE_NAME": ("text", "Database name", "MongoDB database name. Changing it hides your old data.", ""),
+        "COLLECTION_NAME": ("text", "Files collection name", "Where files are stored. Changing it hides indexed files.", ""),
+        "DB_LIMIT_MB": ("int", "Database size limit (MB)", "New data moves to the next database after this size.", "450"),
+        "CACHE_TIME": ("int", "Inline cache (seconds)", "How long Telegram remembers inline search results.", "1800"),
+        "MAX_LIST_ITEMS": ("int", "Max names in movie info", "Limits long lists such as cast members.", "10"),
+        "PORT": ("int", "Web port", "Port of the web server. Your host usually sets it.", "8080"),
+        "SLEEP_THRESHOLD": ("int", "Flood wait limit (seconds)", "Telegram waits shorter than this are handled automatically.", "60"),
+        "PING_INTERVAL": ("int", "Keep-alive ping (seconds)", "How often the bot visits its Stream URL to stay awake.", "1200"),
+    },
+}

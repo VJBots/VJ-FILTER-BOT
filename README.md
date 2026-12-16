@@ -34,7 +34,7 @@ Open [`config.py`](config.py) and fill in these eight values:
 | `BOT_TOKEN` | Token from @BotFather |
 | `ADMINS` | Your user ID (the owner). Separate several with spaces |
 | `LOG_CHANNEL` | Log channel ID, like `-1001234567890` |
-| `CHANNELS` | File channel IDs, separated with spaces |
+| `FILE_CHANNELS` | File channel IDs, separated with spaces |
 | `DATABASE_URIS` | MongoDB URL(s) for users, settings and other data |
 | `FILE_DB_URIS` | MongoDB URL(s) for files |
 
@@ -83,7 +83,7 @@ docker run -d --restart unless-stopped -p 8080:8080 filterbot
 
 <details><summary><b>Koyeb / Heroku</b></summary>
 
-Connect your GitHub repo and deploy. Heroku uses the `Procfile`. On Heroku, set `URL` to your app address for stream links.
+Connect your GitHub repo and deploy. Heroku uses the `Procfile`. On Heroku, set `STREAM_URL` to your app address for stream links.
 </details>
 
 ## 🎨 Optional settings
@@ -92,14 +92,13 @@ All of these can go in `config.py` or environment variables.
 
 | Variable | Purpose |
 |---|---|
-| `OWNER_LNK`, `CHNL_LNK`, `GRP_LNK`, `SUPPORT_CHAT` | Your own links |
+| `OWNER_LINK`, `UPDATES_CHANNEL_LINK`, `GROUP_LINK`, `SUPPORT_CHAT` | Your own links |
 | `FILE_PREFIX` | Tag added before file names |
-| `PICS` | Start message pictures |
-| `AUTH_CHANNEL` | Force subscribe channel |
-| `URL` | Public address for stream links |
+| `START_PICTURES` | Start message pictures |
+| `STREAM_URL` | Public address for stream links |
 | `STREAM_MODE`, `AUTO_DELETE`, `PROTECT_CONTENT` | Turn features on or off (`True` / `False`) |
 | `PREMIUM_MODE` | Paid plans (on by default) |
-| `REFERRAL_MODE`, `REFERAL_COUNT`, `REFERAL_PREMEIUM_TIME` | Free premium for invites (on by default) |
+| `REFERRAL_MODE`, `REFERRAL_COUNT`, `REFERRAL_PREMIUM_TIME` | Free premium for invites (on by default) |
 | `PAYMENT_QR`, `PAYMENT_TEXT` | **Change these before selling premium.** The defaults are placeholders |
 | `TMDB`, `TMDB_API_KEY` | Movie details and posters |
 | `VERIFY`, `SHORTLINK_MODE` | Verification and shortlinks (see `info.py` for their URL and API names) |

@@ -158,8 +158,6 @@ Connect a group to my PM to manage its filters without spamming the group.
 <b>⌨️ Commands</b>
 ▸ /id  ›  get the ID of a user
 ▸ /info  ›  get information about a user
-▸ /song  ›  download a song, e.g. <code>/song vaa vaathi</code>
-▸ /video  ›  download a YouTube video, e.g. <code>/video https://youtu.be/example</code>
 ▸ /telegraph  ›  upload a photo or video under 5 MB for a Telegraph link
 ▸ /tts  ›  convert text to voice
 ▸ /font  ›  stylish text, e.g. <code>/font hi</code>"""
@@ -320,22 +318,6 @@ Turn one or many files into a shareable link 🔗
 ▸ /batch  ›  link for multiple files
 ▸ /plink  ›  like /link, with forward restrictions
 ▸ /pbatch  ›  like /batch, with forward restrictions"""
-
-    SONG_TXT = """<b>🎵 Song Downloader</b>
-
-For everyone who loves music. Download any song at top speed.
-
-<blockquote>ℹ️ Works in bots and groups only</blockquote>
-
-<b>⌨️ Command</b>
-▸ /song  ›  <code>/song song name</code>"""
-
-    YTDL_TXT = """<b>🎥 YouTube Downloader</b>
-
-Download any video from YouTube.
-
-<b>⌨️ Command</b>
-▸ /video or /mp4  ›  <code>/mp4 https://youtu.be/example</code>"""
 
     TELE_TXT = """<b>🖼 Telegraph</b>
 

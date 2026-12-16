@@ -12,13 +12,12 @@ from Script import script
 from datetime import date, datetime, timedelta
 from typing import List
 from database.users_chats_db import db
-from database.join_reqs import JoinReqs
+from fsub import missing
 from bs4 import BeautifulSoup
 from shortzy import Shortzy
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
-join_db = JoinReqs
 BTN_URL_REGEX = re.compile(r"(\[([^\[]+?)\]\((buttonurl|buttonalert):(?:/{0,2})(.+?)(:same)?\))")
 
 TOKENS = {}
@@ -45,50 +44,9 @@ class temp(object):
     TMDB_CAP = {}
 
 
-async def pub_is_subscribed(bot, query, channel):
-    btn = []
-    for id in channel:
-        chat = await bot.get_chat(int(id))
-        try:
-            await bot.get_chat_member(id, query.from_user.id)
-        except UserNotParticipant:
-            btn.append(
-                [InlineKeyboardButton(f'Join {chat.title}', url=chat.invite_link)]
-            )
-        except Exception as e:
-            pass
-    return btn
-
 async def is_subscribed(bot, query):
-    if REQUEST_TO_JOIN_MODE == True and join_db().isActive():
-        try:
-            user = await join_db().get_user(query.from_user.id)
-            if user and user["user_id"] == query.from_user.id:
-                return True
-            else:
-                try:
-                    user_data = await bot.get_chat_member(AUTH_CHANNEL, query.from_user.id)
-                except UserNotParticipant:
-                    pass
-                except Exception as e:
-                    logger.exception(e)
-                else:
-                    if user_data.status != enums.ChatMemberStatus.BANNED:
-                        return True
-        except Exception as e:
-            logger.exception(e)
-            return False
-    else:
-        try:
-            user = await bot.get_chat_member(AUTH_CHANNEL, query.from_user.id)
-        except UserNotParticipant:
-            pass
-        except Exception as e:
-            logger.exception(e)
-        else:
-            if user.status != enums.ChatMemberStatus.BANNED:
-                return True
-        return False
+    """True when every force subscribe chat is joined (or requested). See fsub.py."""
+    return not await missing(bot, query.from_user.id)
 
 TMDB_API = "https://api.themoviedb.org/3"
 TMDB_IMG = "https://image.tmdb.org/t/p/"
@@ -339,8 +297,8 @@ def extract_user(message: Message) -> Union[int, str]:
 def list_to_str(k):
     if not k:
         return "N/A"
-    if MAX_LIST_ELM:
-        k = k[:int(MAX_LIST_ELM)]
+    if MAX_LIST_ITEMS:
+        k = k[:int(MAX_LIST_ITEMS)]
     return ", ".join(str(elem) for elem in k)
 
 
@@ -639,10 +597,10 @@ async def send_all(bot, userid, files, ident, chat_id, user_name, query):
                     protect_content=True if ident == "filep" else False,
                     reply_markup=InlineKeyboardMarkup(
                         [[
-                            InlineKeyboardButton('Support Group', url=GRP_LNK),
-                            InlineKeyboardButton('Updates Channel', url=CHNL_LNK)
+                            InlineKeyboardButton('Support Group', url=GROUP_LINK),
+                            InlineKeyboardButton('Updates Channel', url=UPDATES_CHANNEL_LINK)
                         ],[
-                            InlineKeyboardButton("Bot Owner", url=OWNER_LNK)
+                            InlineKeyboardButton("Bot Owner", url=OWNER_LINK)
                         ]]
                     )
                 )
