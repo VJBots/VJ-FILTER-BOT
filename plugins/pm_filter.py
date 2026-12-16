@@ -16,7 +16,7 @@ from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, CallbackQ
 from pyrogram import Client, filters, enums
 from pyrogram.errors import UserIsBlocked, MessageNotModified, PeerIdInvalid
 from pyrogram.errors.exceptions.bad_request_400 import MediaEmpty, PhotoInvalidDimensions, WebpageMediaEmpty
-from utils import get_size, is_subscribed, pub_is_subscribed, get_poster, temp, get_settings, save_group_settings, send_all
+from utils import get_size, get_poster, temp, get_settings, save_group_settings, send_all
 from database.users_chats_db import db
 from database.ia_filterdb import delete_by_query, get_file_details, get_search_results, get_bad_files
 from database.filters_mdb import del_all, find_filter, get_filters
@@ -34,14 +34,14 @@ SCAN_LIMIT = 1000
 LABELS = {"lang": "Language", "quality": "Quality", "season": "Season", "episode": "Episode", "year": "Year"}
 FRESH = Capped()
 SPELL_CHECK = Capped()
-REQUEST_LINK = {}
 POSTERS = Capped(1000)
+import fsub
 from file_tags import matches, parse, split_query
 temp.GETALL, temp.SHORT = Capped(), Capped(50000)  # bounded, so memory stays flat
 
 
 def per_page(settings):
-    return 10 if settings.get("max_btn", True) else int(MAX_B_TN)
+    return 10 if settings.get("max_btn", True) else int(BUTTONS_PER_PAGE)
 
 
 async def cached_poster(search, file_name):
@@ -78,7 +78,7 @@ def settings_keyboard(settings, grp_id):
         row('Welcome Msg', 'welcome', onoff('welcome')),
         row('Auto-Delete', 'auto_delete', '5 Mins' if settings["auto_delete"] else '✘ Oғғ'),
         row('Auto-Filter', 'auto_ffilter', onoff('auto_ffilter')),
-        row('Max Buttons', 'max_btn', '10' if settings["max_btn"] else f'{MAX_B_TN}'),
+        row('Max Buttons', 'max_btn', '10' if settings["max_btn"] else f'{BUTTONS_PER_PAGE}'),
         row('ShortLink', 'is_shortlink', onoff('is_shortlink')),
     ])
 
@@ -98,12 +98,6 @@ async def may_manage(client, grp_id, user_id):
         return False
     return member.status in (enums.ChatMemberStatus.ADMINISTRATOR, enums.ChatMemberStatus.OWNER)
 
-
-async def get_request_channel_link(client):
-    """Invite link of REQST_CHANNEL, created once and cached."""
-    if "url" not in REQUEST_LINK:
-        REQUEST_LINK["url"] = (await client.create_chat_invite_link(int(REQST_CHANNEL))).invite_link
-    return REQUEST_LINK["url"]
 
 def searchable(text):
     return len(text) < 100 and not IGNORE_RE.match(text)
@@ -142,9 +136,9 @@ def start_markup(user_id=None):
     if perks:
         rows.append(perks)
     rows += [
-        [InlineKeyboardButton('💰 Earn money', callback_data="shortlink_info"), InlineKeyboardButton('🎬 Movie group', url=GRP_LNK)],
+        [InlineKeyboardButton('💰 Earn money', callback_data="shortlink_info"), InlineKeyboardButton('🎬 Movie group', url=GROUP_LINK)],
         [InlineKeyboardButton('📖 Help', callback_data='help'), InlineKeyboardButton('ℹ️ About', callback_data='about')],
-        [InlineKeyboardButton('📢 Updates channel', url=CHNL_LNK)],
+        [InlineKeyboardButton('📢 Updates channel', url=UPDATES_CHANNEL_LINK)],
     ]
     if CLONE_MODE:
         rows.append([InlineKeyboardButton('🤖 Create your clone bot', callback_data='clone')])
@@ -222,19 +216,9 @@ async def give_filter(client, message):
     if message.chat.id == SUPPORT_CHAT_ID:
         _, _, total = await get_search_results(message.chat.id, message.text.lower(), max_results=1, filter=True)
         if total and message.from_user:
-            await message.reply_text(f"<b>👋 Hey {message.from_user.mention}!</b>\n\n<blockquote>🔎 I found <b>{total}</b> results for <i>{html.escape(message.text)}</i>.\nThis is a support group, so files are not sent here.</blockquote>\n\n🚀 <b>Join and search here</b> ›  {GRP_LNK}")
+            await message.reply_text(f"<b>👋 Hey {message.from_user.mention}!</b>\n\n<blockquote>🔎 I found <b>{total}</b> results for <i>{html.escape(message.text)}</i>.\nThis is a support group, so files are not sent here.</blockquote>\n\n🚀 <b>Join and search here</b> ›  {GROUP_LINK}")
         return
     settings = await get_settings(message.chat.id)
-    if settings['fsub'] and message.from_user:
-        try:
-            btn = await pub_is_subscribed(client, message, settings['fsub'])
-            if btn:
-                btn.append([InlineKeyboardButton("Unmute Me 🔕", callback_data=f"unmuteme#{message.from_user.id}")])
-                await client.restrict_chat_member(message.chat.id, message.from_user.id, ChatPermissions(can_send_messages=False))
-                await message.reply_photo(photo=random.choice(PICS), caption=f"<b>👋 Hello {message.from_user.mention}!</b>\n\n<blockquote>📢 Please join the channel, then tap <b>Unmute Me</b> 😇</blockquote>", reply_markup=InlineKeyboardMarkup(btn), parse_mode=enums.ParseMode.HTML)
-                return
-        except Exception as e:
-            logger.exception(e)
     auto = settings.get('auto_ffilter', True)
     sent = await send_filters(client, message, settings)
     if sent and settings.get('auto_delete', True):
@@ -246,6 +230,8 @@ async def give_filter(client, message):
 
 @Client.on_message(filters.private & filters.text & filters.incoming)
 async def pm_text(bot, message):
+    if message.from_user and not message.text.startswith("/") and await fsub.blocked(bot, message):
+        return
     content = message.text
     if not PM_SEARCH or content.startswith("#") or not searchable(content):
         return
@@ -443,7 +429,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
         if not PREMIUM_MODE:
             return await query.answer()
         await query.answer()
-        btn = [[InlineKeyboardButton("🧾 Send payment receipt", url=OWNER_LNK)],
+        btn = [[InlineKeyboardButton("🧾 Send payment receipt", url=OWNER_LINK)],
                [InlineKeyboardButton("✖️ Close", callback_data="close_data")]]
         await query.message.reply_photo(photo=PAYMENT_QR, caption=PAYMENT_TEXT, reply_markup=InlineKeyboardMarkup(btn))
         return
@@ -474,19 +460,19 @@ async def cb_handler(client: Client, query: CallbackQuery):
                     title = chat.title
                 except:
                     await query.message.edit_text("Mᴀᴋᴇ sᴜʀᴇ I'ᴍ ᴘʀᴇsᴇɴᴛ ɪɴ ʏᴏᴜʀ ɢʀᴏᴜᴘ!!")
-                    return await query.answer(MSG_ALRT)
+                    return await query.answer(BUTTON_ALERT_TEXT)
             else:
                 await query.message.edit_text(
                     "I'ᴍ ɴᴏᴛ ᴄᴏɴɴᴇᴄᴛᴇᴅ ᴛᴏ ᴀɴʏ ɢʀᴏᴜᴘs!\nCʜᴇᴄᴋ /connections ᴏʀ ᴄᴏɴɴᴇᴄᴛ ᴛᴏ ᴀɴʏ ɢʀᴏᴜᴘs"
                 )
-                return await query.answer(MSG_ALRT)
+                return await query.answer(BUTTON_ALERT_TEXT)
 
         elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
             grp_id = query.message.chat.id
             title = query.message.chat.title
 
         else:
-            return await query.answer(MSG_ALRT)
+            return await query.answer(BUTTON_ALERT_TEXT)
 
         st = await client.get_chat_member(grp_id, userid)
         if (st.status == enums.ChatMemberStatus.OWNER) or (userid in ADMINS):
@@ -637,7 +623,9 @@ async def cb_handler(client: Client, query: CallbackQuery):
         i = query.data.split(":")[1]
         keyword = query.data.split(":", 2)[2]
         reply_text, btn, alerts, fileid = await find_filter(grp_id, keyword)
-        if alerts is not None:
+        if alerts in (None, "None", "[]"):  # not a group filter: it belongs to a global filter
+            reply_text, btn, alerts, fileid = await find_gfilter('gfilters', keyword)
+        if alerts not in (None, "None", "[]"):
             alerts = ast.literal_eval(alerts)
             alert = alerts[int(i)]
             alert = alert.replace("\\n", "\n").replace("\\t", "\t")
@@ -680,39 +668,12 @@ async def cb_handler(client: Client, query: CallbackQuery):
             logger.exception(e)
             await query.answer(url=f"https://telegram.me/{temp.U_NAME}?start=sendfiles4_{key}")
 
-    elif query.data.startswith("unmuteme"):
-        ident, userid = query.data.split("#")
-        user_id = query.from_user.id
-        settings = await get_settings(int(query.message.chat.id))
-        if int(userid) not in (0, user_id):
-            return await query.answer("This button is not for you!", show_alert=True)
-        try:
-            btn = await pub_is_subscribed(client, query, settings['fsub'])
-            if btn:
-                await query.answer("Kindly Join Given Channel Then Click On Unmute Button", show_alert=True)
-            else:
-                await client.unban_chat_member(query.message.chat.id, user_id)
-                await query.answer("Unmuted Successfully !", show_alert=True)
-                try:
-                    await query.message.delete()
-                except:
-                    return
-        except:
-            await query.answer("Not For Your My Dear", show_alert=True)
-   
     elif query.data.startswith("del#"):
         file_id = query.data.split("#")[1]
         if not await get_file_details(file_id):
             return await query.answer('Nᴏ sᴜᴄʜ ғɪʟᴇ ᴇxɪsᴛ.')
         return await query.answer(url=f"https://telegram.me/{temp.U_NAME}?start=file_{file_id}")
 
-    elif query.data.startswith("checksub"):
-        if AUTH_CHANNEL and not await is_subscribed(client, query):
-            await query.answer("Jᴏɪɴ ᴏᴜʀ Bᴀᴄᴋ-ᴜᴘ ᴄʜᴀɴɴᴇʟ ᴍᴀʜɴ! 😒", show_alert=True)
-            return
-        ident, kk, file_id = query.data.split("#")
-        await query.answer(url=f"https://t.me/{temp.U_NAME}?start={kk}_{file_id}")
-    
     elif query.data == "pages":
         await query.answer()
     
@@ -801,10 +762,6 @@ async def cb_handler(client: Client, query: CallbackQuery):
         btn = [[
                 InlineKeyboardButton("⚠️ Unavailable ⚠️", callback_data=f"unalert#{from_user}")
               ]]
-        btn2 = [[
-                 InlineKeyboardButton('Join Channel', url=await get_request_channel_link(client)),
-                 InlineKeyboardButton("View Status", url=f"{query.message.link}")
-               ]]
         if query.from_user.id in ADMINS:
             user = await client.get_users(from_user)
             reply_markup = InlineKeyboardMarkup(btn)
@@ -813,9 +770,9 @@ async def cb_handler(client: Client, query: CallbackQuery):
             await query.message.edit_reply_markup(reply_markup)
             await query.answer("Sᴇᴛ ᴛᴏ Uɴᴀᴠᴀɪʟᴀʙʟᴇ !")
             try:
-                await client.send_message(chat_id=int(from_user), text=f"<b>Hᴇʏ {user.mention}, Sᴏʀʀʏ Yᴏᴜʀ ʀᴇᴏ̨ᴜᴇsᴛ ɪs ᴜɴᴀᴠᴀɪʟᴀʙʟᴇ. Sᴏ ᴏᴜʀ ᴍᴏᴅᴇʀᴀᴛᴏʀs ᴄᴀɴ'ᴛ ᴜᴘʟᴏᴀᴅ ɪᴛ.</b>", reply_markup=InlineKeyboardMarkup(btn2))
+                await client.send_message(chat_id=int(from_user), text=f"<b>Hᴇʏ {user.mention}, Sᴏʀʀʏ Yᴏᴜʀ ʀᴇᴏ̨ᴜᴇsᴛ ɪs ᴜɴᴀᴠᴀɪʟᴀʙʟᴇ. Sᴏ ᴏᴜʀ ᴍᴏᴅᴇʀᴀᴛᴏʀs ᴄᴀɴ'ᴛ ᴜᴘʟᴏᴀᴅ ɪᴛ.</b>")
             except UserIsBlocked:
-                await client.send_message(chat_id=int(SUPPORT_CHAT_ID), text=f"<b>Hᴇʏ {user.mention}, Sᴏʀʀʏ Yᴏᴜʀ ʀᴇᴏ̨ᴜᴇsᴛ ɪs ᴜɴᴀᴠᴀɪʟᴀʙʟᴇ. Sᴏ ᴏᴜʀ ᴍᴏᴅᴇʀᴀᴛᴏʀs ᴄᴀɴ'ᴛ ᴜᴘʟᴏᴀᴅ ɪᴛ.\n\nNᴏᴛᴇ: Tʜɪs ᴍᴇssᴀɢᴇ ɪs sᴇɴᴛ ᴛᴏ ᴛʜɪs ɢʀᴏᴜᴘ ʙᴇᴄᴀᴜsᴇ ʏᴏᴜ'ᴠᴇ ʙʟᴏᴄᴋᴇᴅ ᴛʜᴇ ʙᴏᴛ. Tᴏ sᴇɴᴅ ᴛʜɪs ᴍᴇssᴀɢᴇ ᴛᴏ ʏᴏᴜʀ PM, Mᴜsᴛ ᴜɴʙʟᴏᴄᴋ ᴛʜᴇ ʙᴏᴛ.</b>", reply_markup=InlineKeyboardMarkup(btn2))
+                await client.send_message(chat_id=int(SUPPORT_CHAT_ID), text=f"<b>Hᴇʏ {user.mention}, Sᴏʀʀʏ Yᴏᴜʀ ʀᴇᴏ̨ᴜᴇsᴛ ɪs ᴜɴᴀᴠᴀɪʟᴀʙʟᴇ. Sᴏ ᴏᴜʀ ᴍᴏᴅᴇʀᴀᴛᴏʀs ᴄᴀɴ'ᴛ ᴜᴘʟᴏᴀᴅ ɪᴛ.\n\nNᴏᴛᴇ: Tʜɪs ᴍᴇssᴀɢᴇ ɪs sᴇɴᴛ ᴛᴏ ᴛʜɪs ɢʀᴏᴜᴘ ʙᴇᴄᴀᴜsᴇ ʏᴏᴜ'ᴠᴇ ʙʟᴏᴄᴋᴇᴅ ᴛʜᴇ ʙᴏᴛ. Tᴏ sᴇɴᴅ ᴛʜɪs ᴍᴇssᴀɢᴇ ᴛᴏ ʏᴏᴜʀ PM, Mᴜsᴛ ᴜɴʙʟᴏᴄᴋ ᴛʜᴇ ʙᴏᴛ.</b>")
         else:
             await query.answer("Yᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ sᴜғғɪᴄɪᴀɴᴛ ʀɪɢʜᴛs ᴛᴏ ᴅᴏ ᴛʜɪs !", show_alert=True)
 
@@ -825,10 +782,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
                 InlineKeyboardButton("✅ Uploaded ✅", callback_data=f"upalert#{from_user}")
               ]]
         btn2 = [[
-                 InlineKeyboardButton('Join Channel', url=await get_request_channel_link(client)),
-                 InlineKeyboardButton("View Status", url=f"{query.message.link}")
-               ],[
-                 InlineKeyboardButton("Reǫuest Group Link", url=GRP_LNK)
+                 InlineKeyboardButton("Reǫuest Group Link", url=GROUP_LINK)
                ]]
         if query.from_user.id in ADMINS:
             user = await client.get_users(from_user)
@@ -850,10 +804,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
             InlineKeyboardButton("🟢 Already Available 🟢", callback_data=f"alalert#{from_user}")
         ]]
         btn2 = [[
-            InlineKeyboardButton('Join Channel', url=await get_request_channel_link(client)),
-            InlineKeyboardButton("View Status", url=f"{query.message.link}")
-        ],[
-            InlineKeyboardButton("Reǫuest Group Link", url=GRP_LNK)
+            InlineKeyboardButton("Reǫuest Group Link", url=GROUP_LINK)
         ]]
         if query.from_user.id in ADMINS:
             user = await client.get_users(from_user)
@@ -905,10 +856,10 @@ async def cb_handler(client: Client, query: CallbackQuery):
     elif query.data == "start":
         reply_markup = start_markup(query.from_user.id)
         await query.message.edit_media(
-            InputMediaPhoto(random.choice(PICS), caption=script.START_TXT.format(query.from_user.mention, temp.U_NAME, temp.B_NAME), parse_mode=enums.ParseMode.HTML),
+            InputMediaPhoto(random.choice(START_PICTURES), caption=script.START_TXT.format(query.from_user.mention, temp.U_NAME, temp.B_NAME), parse_mode=enums.ParseMode.HTML),
             reply_markup=reply_markup
         )
-        await query.answer(MSG_ALRT)
+        await query.answer(BUTTON_ALERT_TEXT)
 
     elif query.data == "clone":
         buttons = [[
@@ -916,13 +867,13 @@ async def cb_handler(client: Client, query: CallbackQuery):
         ]]
         reply_markup = InlineKeyboardMarkup(buttons)
         await query.message.edit_media(
-            InputMediaPhoto(random.choice(PICS), caption=script.CLONE_TXT, parse_mode=enums.ParseMode.HTML),
+            InputMediaPhoto(random.choice(START_PICTURES), caption=script.CLONE_TXT, parse_mode=enums.ParseMode.HTML),
             reply_markup=reply_markup
         )
         
     elif query.data == "about":
         buttons = [[
-            InlineKeyboardButton('Support Group', url=GRP_LNK),
+            InlineKeyboardButton('Support Group', url=GROUP_LINK),
             InlineKeyboardButton('Source Code', url="https://github.com/VJBots/VJ-FILTER-BOT")
         ],[
             InlineKeyboardButton('Home', callback_data='start'),
@@ -930,7 +881,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
         ]]
         reply_markup = InlineKeyboardMarkup(buttons)
         await query.message.edit_media(
-            InputMediaPhoto(random.choice(PICS), caption=script.ABOUT_TXT.format(temp.U_NAME, temp.B_NAME, OWNER_LNK), parse_mode=enums.ParseMode.HTML),
+            InputMediaPhoto(random.choice(START_PICTURES), caption=script.ABOUT_TXT.format(temp.U_NAME, temp.B_NAME, OWNER_LINK), parse_mode=enums.ParseMode.HTML),
             reply_markup=reply_markup
         )
     elif query.data == "referral":
@@ -949,7 +900,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
         ]])
         text = await stats_text()
         await query.message.edit_media(
-            InputMediaPhoto(random.choice(PICS), caption=text, parse_mode=enums.ParseMode.HTML),
+            InputMediaPhoto(random.choice(START_PICTURES), caption=text, parse_mode=enums.ParseMode.HTML),
             reply_markup=reply_markup
         )
     elif query.data == "shortlink_info":
@@ -972,7 +923,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
         ]]
         reply_markup = InlineKeyboardMarkup(btn)
         await query.message.edit_media(
-            InputMediaPhoto(random.choice(PICS), caption=(script.SHORTLINK_INFO), parse_mode=enums.ParseMode.HTML),
+            InputMediaPhoto(random.choice(START_PICTURES), caption=(script.SHORTLINK_INFO), parse_mode=enums.ParseMode.HTML),
             reply_markup=reply_markup
         )
     elif query.data.endswith("_info") and query.data[:-5] in LANGUAGE_GUIDES:
@@ -980,7 +931,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
         text = text.replace("{message.from_user.mention}", query.from_user.mention)
         markup = InlineKeyboardMarkup([[
             InlineKeyboardButton("⟸ Back", callback_data="start"),
-            InlineKeyboardButton("Contact", url=OWNER_LNK)
+            InlineKeyboardButton("Contact", url=OWNER_LINK)
         ]])
         if query.message.photo and len(text) <= 1024:
             await query.message.edit_caption(text, reply_markup=markup, parse_mode=enums.ParseMode.HTML)
@@ -1012,7 +963,7 @@ async def cb_handler(client: Client, query: CallbackQuery):
             pass
         return await query.answer("Sᴀᴠᴇᴅ ✔")
     try:
-        await query.answer(MSG_ALRT)
+        await query.answer(BUTTON_ALERT_TEXT)
     except Exception:
         pass  # this query was already answered above
 

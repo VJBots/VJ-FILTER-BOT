@@ -14,33 +14,18 @@ from pyrogram import Client, enums, filters
 from pyrogram.errors import MessageNotModified
 from pyrogram.types import InlineKeyboardButton as Button, InlineKeyboardMarkup as Markup
 
+from plugins.fsub_admin import add_chat, panel
 import info
 import panel_store
+from settings_info import SECTIONS
 from database.ia_filterdb import file_db_stats
 from database.multi_db import used_mb
 from database.users_chats_db import db
 from kurigram_compat import ListenerTimeout
 
-# name -> kind.  bool / int / ids / id / duration / secret / text
-GROUPS = {
-    "Features": "CLONE_MODE:bool STREAM_MODE:bool PREMIUM_MODE:bool REFERRAL_MODE:bool VERIFY:bool SHORTLINK_MODE:bool "
-                "PM_SEARCH:bool AUTO_FFILTER:bool AI_SPELL_CHECK:bool SPELL_CHECK_REPLY:bool AUTO_DELETE:bool "
-                "MELCOW_NEW_USERS:bool RENAME_MODE:bool AUTO_APPROVE_MODE:bool PUBLIC_FILE_STORE:bool "
-                "PROTECT_CONTENT:bool USE_CAPTION_FILTER:bool NO_RESULTS_MSG:bool REQUEST_TO_JOIN_MODE:bool "
-                "TRY_AGAIN_BTN:bool TMDB:bool LONG_TMDB_DESCRIPTION:bool IS_TUTORIAL:bool BUTTON_MODE:bool MAX_BTN:bool",
-    "Channels": "ADMINS:ids AUTH_USERS:ids LOG_CHANNEL:id CHANNELS:ids AUTH_CHANNEL:id REQST_CHANNEL:id "
-                "INDEX_REQ_CHANNEL:id SUPPORT_CHAT_ID:id FILE_STORE_CHANNEL:ids DELETE_CHANNELS:ids "
-                "PUBLIC_FILE_CHANNEL:text OWNER_ID:id",
-    "Branding": "PICS:text OWNER_LNK:text CHNL_LNK:text GRP_LNK:text SUPPORT_CHAT:text FILE_PREFIX:text MSG_ALRT:text "
-                "CUSTOM_FILE_CAPTION:text BATCH_FILE_CAPTION:text TMDB_TEMPLATE:text",
-    "Payments": "PAYMENT_QR:text PAYMENT_TEXT:text REFERAL_COUNT:int REFERAL_PREMEIUM_TIME:reward",
-    "Links": "URL:text VERIFY_SHORTLINK_URL:text VERIFY_SHORTLINK_API:secret VERIFY_TUTORIAL:text VERIFY_TIME:duration "
-             "SHORTLINK_URL:text SHORTLINK_API:secret TUTORIAL:text TMDB_API_KEY:secret",
-    "Advanced": "BOT_TOKEN:token API_ID:int API_HASH:secret SESSION:text DATABASE_NAME:text COLLECTION_NAME:text DB_LIMIT_MB:int "
-                "CACHE_TIME:int MAX_B_TN:int MAX_LIST_ELM:int PORT:int SLEEP_THRESHOLD:int PING_INTERVAL:int",
-}
-GROUPS = {group: dict(item.split(":") for item in text.split()) for group, text in GROUPS.items()}
+GROUPS = {section: {name: item[0] for name, item in items.items()} for section, items in SECTIONS.items()}
 KINDS = {name: kind for names in GROUPS.values() for name, kind in names.items()}
+INFO = {name: item[1:] for items in SECTIONS.values() for name, item in items.items()}  # title, explanation, example
 # the two settings are read by different parsers, which accept different units
 SECRET_KINDS = ("secret", "token")  # never shown, and the message that carried them is deleted
 DURATIONS = {"duration": r"[1-9]\d*(min|m|hours?|h|days?|d)", "reward": r"[1-9]\d*(min|hour|day|month|year)"}
@@ -98,6 +83,7 @@ def back(data="pnl:home"):
 
 def home():
     rows = [[Button(group, callback_data=f"pnl:g:{group}")] for group in GROUPS]
+    rows += [[Button("📢 Force subscribe", callback_data="pnl:fsub")]]
     rows += [[Button("📊 Stats", callback_data="pnl:stats"), Button("🗄 Databases", callback_data="pnl:dbs")],
              [Button("🔄 Restart to apply", callback_data="pnl:restart")],
              [Button("✖️ Close", callback_data="pnl:close")]]
@@ -105,34 +91,47 @@ def home():
 
 
 def group_page(group):
-    buttons = []
+    """Like the force subscribe page: one row per setting, showing its name and state."""
+    rows = []
     for name, kind in GROUPS[group].items():
+        title = INFO[name][0]
         if kind == "bool":
             on = is_on(name)
-            buttons.append(Button(f"{'✅' if on else '❌'} {name}", callback_data=f"pnl:t:{name}",
-                                  style=enums.ButtonStyle.SUCCESS if on else enums.ButtonStyle.DANGER))
+            rows.append([Button(f"{title}: {'ON' if on else 'OFF'}", callback_data=f"pnl:t:{name}",
+                                style=enums.ButtonStyle.SUCCESS if on else enums.ButtonStyle.DANGER),
+                         Button("ℹ️ Info", callback_data=f"pnl:v:{name}")])
         else:
-            buttons.append(Button(name, callback_data=f"pnl:v:{name}", style=enums.ButtonStyle.PRIMARY))
-    rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
-    text = f"<b>⚙️ {group}</b>"
-    pending = [n for n, k in GROUPS[group].items() if k == "bool" and is_on(n) != bool(getattr(info, n, False))]
+            state = "Set" if str(current(name)).strip() else "Empty"
+            rows.append([Button(f"{title}: {state}", callback_data=f"pnl:v:{name}", style=enums.ButtonStyle.PRIMARY)])
+    text = f"<b>{group}</b>\n\nTap ON / OFF to switch. Tap ℹ️ or a name to read what it does.\n🔄 Restart to apply changes."
+    pending = [INFO[n][0] for n, k in GROUPS[group].items() if k == "bool" and is_on(n) != bool(getattr(info, n, False))]
     if pending:
-        text += "\n\n🔄 Waiting for a restart: " + ", ".join(f"<code>{n}</code>" for n in pending)
+        text += "\n\n<b>Waiting for restart:</b> " + ", ".join(pending)
     return text, Markup(rows + [back()])
 
 
 def value_page(name):
-    value = current(name)
-    if value is None or value == "":
-        shown = "default / empty"
-    elif KINDS[name] in SECRET_KINDS:
-        shown = "•••• (hidden)"
-    else:
-        shown = str(value)[:1000]
+    title, explanation, example = INFO[name]
     group = next(g for g, names in GROUPS.items() if name in names)
-    rows = [[Button("✏️ Change", callback_data=f"pnl:e:{name}"), Button("↩️ Reset", callback_data=f"pnl:r:{name}")],
-            back(f"pnl:g:{group}")]
-    return f"<b>{name}</b>\n\n<code>{html.escape(shown)}</code>", Markup(rows)
+    text = f"<b>{title}</b>\nVariable: <code>{name}</code>\n\n<blockquote>{html.escape(explanation)}</blockquote>\n"
+    if KINDS[name] == "bool":
+        on = is_on(name)
+        text += f"Now: <b>{'ON' if on else 'OFF'}</b>"
+        first = [Button("Turn OFF" if on else "Turn ON", callback_data=f"pnl:ti:{name}")]
+    else:
+        value = str(current(name))
+        if not value:
+            shown = "default / empty"
+        elif KINDS[name] in SECRET_KINDS:
+            shown = "•••• (hidden)"
+        else:
+            shown = value[:1000]
+        text += f"Now: <code>{html.escape(shown)}</code>"
+        if example:
+            text += f"\nExample: <code>{html.escape(example)}</code>"
+        first = [Button("✏️ Change", callback_data=f"pnl:e:{name}")]
+    first.append(Button("↩️ Reset", callback_data=f"pnl:r:{name}"))
+    return text, Markup([first, back(f"pnl:g:{group}")])
 
 
 def host(url):
@@ -240,26 +239,43 @@ async def panel_buttons(client, query):
             await message.delete()
         elif action == "home":
             page = home()
+        elif action in ("fsub", "fsubadd"):
+            note = "Tap a name to switch Normal / Join request. No restart needed."
+            if action == "fsubadd":
+                await query.answer()
+                reply = await ask_owner(client, chat_id, "Send the channel / group ID, like <code>-100123456789</code>.\n"
+                                                         "Make me admin there first.")
+                if reply:
+                    try:
+                        await add_chat(client, int(reply.text.strip()), args[0])
+                        note = "✅ Added."
+                    except Exception as e:
+                        note = f"❌ Failed. Check the ID and my admin rights.\n<code>{html.escape(str(e))}</code>"
+            text = f"<b>📢 Force subscribe</b>\n\n{note}"
+            if action == "fsubadd":
+                await client.send_message(chat_id, text, reply_markup=await panel(client, True))
+            else:
+                page = text, await panel(client, True)
         elif action == "g":
             page = group_page(args[0])
         elif action == "v":
             page = value_page(args[0])
-        elif action == "t":
+        elif action in ("t", "ti"):  # t: from the section list, ti: from the info page
             name = args[0]
             await save(name, "False" if is_on(name) else "True")
-            page = group_page("Features")
+            page = value_page(name) if action == "ti" else group_page(next(g for g, n in GROUPS.items() if name in n))
         elif action == "r":
             await save(args[0], None)
             page = value_page(args[0])
         elif action == "e":
             name = args[0]
             await query.answer()
-            reply = await ask_owner(client, chat_id, f"Send the new value of <code>{name}</code>.\n"
+            reply = await ask_owner(client, chat_id, f"<b>{INFO[name][0]}</b> (<code>{name}</code>)\n{html.escape(INFO[name][1])}\n\nSend the new value.\n"
                                                      "Send <code>none</code> to leave it empty.")
             if reply:
                 try:
                     value = check(KINDS[name], reply.text)
-                    if not value and name in ("API_ID", "API_HASH", "BOT_TOKEN", "LOG_CHANNEL", "CHANNELS", "ADMINS", "OWNER_ID"):
+                    if not value and name in ("API_ID", "API_HASH", "BOT_TOKEN", "LOG_CHANNEL", "FILE_CHANNELS", "ADMINS", "OWNER_ID"):
                         raise ValueError("this one is required")
                     note = ""
                     if KINDS[name] == "token":

@@ -13,10 +13,10 @@ except ImportError:
     InlineQueryResultsButton = None
 from database.ia_filterdb import get_search_results
 from utils import is_subscribed, get_size, temp
-from info import CACHE_TIME, AUTH_USERS, AUTH_CHANNEL, CUSTOM_FILE_CAPTION
+from info import CACHE_TIME, AUTH_USERS, CUSTOM_FILE_CAPTION
 
 logger = logging.getLogger(__name__)
-cache_time = 0 if AUTH_USERS or AUTH_CHANNEL else CACHE_TIME
+cache_time = 0   # force subscribe can change at any time
 FILE_FOLDER = "📁"  # pyrogram.emoji does not exist in Kurigram
 CROSS_MARK = "❌"
 
@@ -47,7 +47,7 @@ async def answer(bot, query):
         await reply(query, [], small_caps('okDa'), "hehe", cache_time=0)
         return
 
-    if AUTH_CHANNEL and not await is_subscribed(bot, query):
+    if not await is_subscribed(bot, query):
         await reply(query, [], small_caps('You have to subscribe my channel to use the bot')[:64], "subscribe", cache_time=0)
         return
 

@@ -35,6 +35,10 @@ async def addconnection(client, message):
         group_id = message.chat.id
 
     try:
+        group_id = str(group_id).strip()
+        if group_id.lstrip("-").isdigit():
+            group_id = int(group_id)
+        group_id = (await client.get_chat(group_id)).id
         st = await client.get_chat_member(group_id, userid)
         if (
                 st.status != enums.ChatMemberStatus.ADMINISTRATOR

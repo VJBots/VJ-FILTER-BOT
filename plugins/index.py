@@ -4,11 +4,10 @@
 
 import logging, re, asyncio
 from utils import temp
-from info import ADMINS
+from info import ADMINS, LOG_CHANNEL
 from pyrogram import Client, filters, enums, types
 from pyrogram.errors import MessageNotModified, FloodWait
 from pyrogram.errors.exceptions.bad_request_400 import ChannelInvalid, ChatAdminRequired, UsernameInvalid, UsernameNotModified
-from info import INDEX_REQ_CHANNEL as LOG_CHANNEL
 from database.ia_filterdb import save_file, clean_file_name
 from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 

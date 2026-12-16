@@ -3,6 +3,7 @@
 # Ask Doubt on telegram @KingVJ01
 
 import logging
+from html import escape
 from pyrogram import Client, filters, enums
 from pyrogram.errors.exceptions.bad_request_400 import UserNotParticipant, MediaEmpty, PhotoInvalidDimensions, WebpageMediaEmpty
 from info import TMDB_TEMPLATE
@@ -18,8 +19,8 @@ async def showid(client, message):
     chat_type = message.chat.type
     if chat_type == enums.ChatType.PRIVATE:
         user_id = message.chat.id
-        first = message.from_user.first_name
-        last = message.from_user.last_name or ""
+        first = escape(message.from_user.first_name or "")
+        last = escape(message.from_user.last_name or "")
         username = message.from_user.username
         dc_id = message.from_user.dc_id or ""
         await message.reply_text(
@@ -73,8 +74,8 @@ async def who_is(client, message):
     if from_user is None:
         return await status_message.edit("no valid user_id / message specified")
     message_out_str = ""
-    message_out_str += f"<b>➲First Name:</b> {from_user.first_name}\n"
-    last_name = from_user.last_name or "<b>None</b>"
+    message_out_str += f"<b>➲First Name:</b> {escape(from_user.first_name or '')}\n"
+    last_name = escape(from_user.last_name) if from_user.last_name else "<b>None</b>"
     message_out_str += f"<b>➲Last Name:</b> {last_name}\n"
     message_out_str += f"<b>➲Telegram ID:</b> <code>{from_user.id}</code>\n"
     username = f"@{from_user.username}" if from_user.username else "<b>None</b>"

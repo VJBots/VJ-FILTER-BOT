@@ -50,7 +50,7 @@ async def addfilter(client, message):
             msg = get_file_id(message.reply_to_message)
             if msg:
                 fileid = msg.file_id
-                reply_text = message.reply_to_message.caption.html
+                reply_text = message.reply_to_message.caption.html if message.reply_to_message.caption else ""
             else:
                 reply_text = message.reply_to_message.text.html
                 fileid = None

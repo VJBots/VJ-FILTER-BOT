@@ -12,17 +12,16 @@ from pyrogram.errors import FloodWait
 from pyrogram.types import *
 from database.ia_filterdb import drop_all_files, get_file_details, unpack_new_file_id, get_bad_files
 from database.users_chats_db import db, delete_all_referal_users, get_referal_users_count, referal_add_user
-from database.join_reqs import JoinReqs
-from info import FILE_PREFIX, CLONE_MODE, OWNER_LNK, REACTIONS, CHANNELS, REQUEST_TO_JOIN_MODE, TRY_AGAIN_BTN, ADMINS, PREMIUM_MODE, REFERRAL_MODE, VERIFY_TIME, AUTH_CHANNEL, REFERAL_PREMEIUM_TIME, REFERAL_COUNT, PAYMENT_TEXT, PAYMENT_QR, LOG_CHANNEL, PICS, BATCH_FILE_CAPTION, CUSTOM_FILE_CAPTION, PROTECT_CONTENT, CHNL_LNK, GRP_LNK, REQST_CHANNEL, SUPPORT_CHAT, MAX_B_TN, VERIFY, VERIFY_TUTORIAL
+import fsub as force_sub
+from info import FILE_PREFIX, CLONE_MODE, OWNER_LINK, REACTIONS, FILE_CHANNELS, ADMINS, PREMIUM_MODE, REFERRAL_MODE, VERIFY_TIME, REFERRAL_PREMIUM_TIME, REFERRAL_COUNT, PAYMENT_TEXT, PAYMENT_QR, LOG_CHANNEL, START_PICTURES, BATCH_FILE_CAPTION, CUSTOM_FILE_CAPTION, PROTECT_CONTENT, UPDATES_CHANNEL_LINK, GROUP_LINK, SUPPORT_CHAT, BUTTONS_PER_PAGE, VERIFY, VERIFY_TUTORIAL
 from utils import readable_time, get_settings, get_size, is_subscribed, save_group_settings, temp, verify_user, check_token, check_verification, get_token, get_shortlink, get_tutorial, get_seconds
 from database.connections_mdb import active_connection
 from TechVJ.stream import stream_button
-from plugins.pm_filter import settings_keyboard, start_markup, get_request_channel_link
+from plugins.pm_filter import settings_keyboard, start_markup
 from plugins.files_delete import delete_media
 logger = logging.getLogger(__name__)
 
 BATCH_FILES = Capped(200)
-join_db = JoinReqs
 IMPORTANT_TXT = "<blockquote><b><u>❗️❗️❗️IMPORTANT❗️️❗️❗️</u></b>\n\nᴛʜɪs ᴍᴇssᴀɢᴇ ᴡɪʟʟ ʙᴇ ᴅᴇʟᴇᴛᴇᴅ ɪɴ <b><u>10 mins</u> 🫥 <i></b>(ᴅᴜᴇ ᴛᴏ ᴄᴏᴘʏʀɪɢʜᴛ ɪssᴜᴇs)</i>.\n\n<b><i>ᴘʟᴇᴀsᴇ ғᴏʀᴡᴀʀᴅ ᴛʜɪs ᴍᴇssᴀɢᴇ ᴛᴏ ʏᴏᴜʀ sᴀᴠᴇᴅ ᴍᴇssᴀɢᴇs ᴏʀ ᴀɴʏ ᴘʀɪᴠᴀᴛᴇ ᴄʜᴀᴛ.</i></b></blockquote>"
 DELETED_TXT = "<b>✅ ʏᴏᴜʀ ᴍᴇssᴀɢᴇ ɪs sᴜᴄᴄᴇssғᴜʟʟʏ ᴅᴇʟᴇᴛᴇᴅ</b>"
 GROUPS = (enums.ChatType.GROUP, enums.ChatType.SUPERGROUP)
@@ -69,7 +68,7 @@ async def admin_group(client, message):
 
 async def send_start(message):
     mention = message.from_user.mention
-    await message.reply_photo(photo=random.choice(PICS), caption=script.START_TXT.format(mention, temp.U_NAME, temp.B_NAME),
+    await message.reply_photo(photo=random.choice(START_PICTURES), caption=script.START_TXT.format(mention, temp.U_NAME, temp.B_NAME),
                               reply_markup=start_markup(message.from_user.id), parse_mode=enums.ParseMode.HTML)
 
 
@@ -77,8 +76,8 @@ async def referral_page(user_id):
     """(text, keyboard rows) for the Refer & earn screen."""
     done = await get_referal_users_count(user_id)
     link = f"https://t.me/{temp.U_NAME}?start=VJ-{user_id}"
-    filled = min(done * 10 // max(REFERAL_COUNT, 1), 10)
-    text = script.REFERRAL_TXT.format(reward=REFERAL_PREMEIUM_TIME, link=link, done=done, total=REFERAL_COUNT,
+    filled = min(done * 10 // max(REFERRAL_COUNT, 1), 10)
+    text = script.REFERRAL_TXT.format(reward=REFERRAL_PREMIUM_TIME, link=link, done=done, total=REFERRAL_COUNT,
                                       bar="▰" * filled + "▱" * (10 - filled))
     share = "https://t.me/share/url?url=" + quote(link, safe="")
     return text, [[InlineKeyboardButton("📤 Share my link", url=share)]]
@@ -117,16 +116,16 @@ async def count_referral(client, message, is_new):
         return await send_start(message)
     await send_start(message)
     done = await get_referal_users_count(referrer)
-    await client.send_message(referrer, f"<b>🎉 {user.mention} joined with your link</b>\n\nProgress: <b>{done}/{REFERAL_COUNT}</b>")
-    if done >= REFERAL_COUNT:
-        seconds = await get_seconds(REFERAL_PREMEIUM_TIME)
+    await client.send_message(referrer, f"<b>🎉 {user.mention} joined with your link</b>\n\nProgress: <b>{done}/{REFERRAL_COUNT}</b>")
+    if done >= REFERRAL_COUNT:
+        seconds = await get_seconds(REFERRAL_PREMIUM_TIME)
         if seconds > 0:
             start = datetime.datetime.now()
             if await db.has_premium_access(referrer):  # add to the running plan instead of replacing it
                 start += await db.check_remaining_uasge(referrer)
             await db.update_user({"id": referrer, "expiry_time": start + datetime.timedelta(seconds=seconds)})
             await delete_all_referal_users(referrer)
-            await client.send_message(referrer, f"<b>🏆 Goal reached!</b>\n\nPremium added for <b>{REFERAL_PREMEIUM_TIME}</b>.")
+            await client.send_message(referrer, f"<b>🏆 Goal reached!</b>\n\nPremium added for <b>{REFERRAL_PREMIUM_TIME}</b>.")
 
 
 async def send_link(client, message, chat_id, start_arg, delay, settings):
@@ -148,9 +147,9 @@ async def start(client, message):
             InlineKeyboardButton('Add me to your group', url=f'http://t.me/{temp.U_NAME}?startgroup=true')
         ],[
             InlineKeyboardButton('Support group', url=f'https://t.me/{SUPPORT_CHAT}'),
-            InlineKeyboardButton('Movie group', url=GRP_LNK)
+            InlineKeyboardButton('Movie group', url=GROUP_LINK)
         ],[
-            InlineKeyboardButton('Join update channel', url=CHNL_LNK)
+            InlineKeyboardButton('Join update channel', url=UPDATES_CHANNEL_LINK)
         ]]
         reply_markup = InlineKeyboardMarkup(buttons)
         await message.reply(script.START_TXT.format(message.from_user.mention if message.from_user else message.chat.title, temp.U_NAME, temp.B_NAME), reply_markup=reply_markup, link_preview_options=NO_PREVIEW)
@@ -169,53 +168,9 @@ async def start(client, message):
     if message.command[1].startswith("VJ-"):
         return await count_referral(client, message, is_new)
 
-    if AUTH_CHANNEL and not await is_subscribed(client, message):
-        try:
-            if REQUEST_TO_JOIN_MODE == True:
-                invite_link = await client.create_chat_invite_link(chat_id=(int(AUTH_CHANNEL)), creates_join_request=True)
-            else:
-                invite_link = await client.create_chat_invite_link(int(AUTH_CHANNEL))
-        except Exception as e:
-            print(e)
-            await message.reply_text("Make sure Bot is admin in Forcesub channel")
-            return
-        try:
-            btn = [[InlineKeyboardButton("Backup channel", url=invite_link.invite_link)]]
-            if message.command[1] != "subscribe":
-                if REQUEST_TO_JOIN_MODE == True:
-                    if TRY_AGAIN_BTN == True:
-                        try:
-                            kk, file_id = message.command[1].split("_", 1)
-                            btn.append([InlineKeyboardButton("↻ Try again", callback_data=f"checksub#{kk}#{file_id}")])
-                        except (IndexError, ValueError):
-                            btn.append([InlineKeyboardButton("↻ Try again", url=f"https://t.me/{temp.U_NAME}?start={message.command[1]}")])
-                else:
-                    try:
-                        kk, file_id = message.command[1].split("_", 1)
-                        btn.append([InlineKeyboardButton("↻ Try again", callback_data=f"checksub#{kk}#{file_id}")])
-                    except (IndexError, ValueError):
-                        btn.append([InlineKeyboardButton("↻ Try again", url=f"https://t.me/{temp.U_NAME}?start={message.command[1]}")])
-            if REQUEST_TO_JOIN_MODE == True:
-                if TRY_AGAIN_BTN == True:
-                    text = "**🕵️ ʏᴏᴜ ᴅᴏ ɴᴏᴛ ᴊᴏɪɴ ᴍʏ ʙᴀᴄᴋᴜᴘ ᴄʜᴀɴɴᴇʟ ғɪʀsᴛ ᴊᴏɪɴ ᴄʜᴀɴɴᴇʟ ᴛʜᴇɴ ᴛʀʏ ᴀɢᴀɪɴ**"
-                else:
-                    await db.set_msg_command(message.from_user.id, com=message.command[1])
-                    text = "**🕵️ ʏᴏᴜ ᴅᴏ ɴᴏᴛ ᴊᴏɪɴ ᴍʏ ʙᴀᴄᴋᴜᴘ ᴄʜᴀɴɴᴇʟ ғɪʀsᴛ ᴊᴏɪɴ ᴄʜᴀɴɴᴇʟ**"
-            else:
-                text = "**🕵️ ʏᴏᴜ ᴅᴏ ɴᴏᴛ ᴊᴏɪɴ ᴍʏ ʙᴀᴄᴋᴜᴘ ᴄʜᴀɴɴᴇʟ ғɪʀsᴛ ᴊᴏɪɴ ᴄʜᴀɴɴᴇʟ ᴛʜᴇɴ ᴛʀʏ ᴀɢᴀɪɴ**"
-            await client.send_message(
-                chat_id=message.from_user.id,
-                text=text,
-                reply_markup=InlineKeyboardMarkup(btn),
-                parse_mode=enums.ParseMode.MARKDOWN
-            )
-            return
-        except Exception as e:
-            print(e)
-            return await message.reply_text("something wrong with force subscribe.")
-            
-    if message.command[1] in ["subscribe", "error", "okay", "help"]:
-        return await send_start(message)
+    if await force_sub.blocked(client, message, message.command[1]):
+        await db.set_msg_command(message.from_user.id, com=message.command[1])   # sent after join requests
+        return
     data = message.command[1]
     try:
         pre, file_id = data.split('_', 1)
@@ -438,13 +393,13 @@ async def start(client, message):
 @Client.on_message(filters.command('channel') & filters.user(ADMINS))
 async def channel_info(bot, message):
     text = '📑 **Indexed channels/groups**\n'
-    for chat in await asyncio.gather(*map(bot.get_chat, CHANNELS)):
+    for chat in await asyncio.gather(*map(bot.get_chat, FILE_CHANNELS)):
         if chat.username:
             text += '\n@' + chat.username
         else:
             text += '\n' + (chat.title or chat.first_name)
 
-    text += f'\n\n**Total:** {len(CHANNELS)}'
+    text += f'\n\n**Total:** {len(FILE_CHANNELS)}'
 
     if len(text) < 4096:
         await message.reply(text)
@@ -552,8 +507,8 @@ async def save_template(client, message):
 
 @Client.on_message((filters.command(["request", "Request"]) | filters.regex("#request") | filters.regex("#Request")) & filters.group)
 async def requests(bot, message):
-    if REQST_CHANNEL is None or not message.from_user:
-        return  # Must add REQST_CHANNEL to use this feature
+    if not message.from_user:
+        return
     target = message.reply_to_message or message
     content = target.text or target.caption or ""
     if not message.reply_to_message:
@@ -564,10 +519,8 @@ async def requests(bot, message):
     try:
         btn = [[InlineKeyboardButton('View Request', url=target.link),
                 InlineKeyboardButton('Show Options', callback_data=f'show_option#{reporter}')]]
-        post = await bot.send_message(chat_id=REQST_CHANNEL, text=f"<b>𝖱𝖾𝗉𝗈𝗋𝗍𝖾𝗋 : {message.from_user.mention} ({reporter})\n\n𝖬𝖾𝗌𝗌𝖺𝗀𝖾 : {html.escape(content)}</b>", reply_markup=InlineKeyboardMarkup(btn))
-        btn = [[InlineKeyboardButton('Join Channel', url=await get_request_channel_link(bot)),
-                InlineKeyboardButton('View Request', url=post.link)]]
-        await message.reply_text("<b>Your request has been added! Please wait for some time.\n\nJoin Channel First & View Request</b>", reply_markup=InlineKeyboardMarkup(btn))
+        await bot.send_message(chat_id=LOG_CHANNEL, text=f"<b>𝖱𝖾𝗉𝗈𝗋𝗍𝖾𝗋 : {message.from_user.mention} ({reporter})\n\n𝖬𝖾𝗌𝗌𝖺𝗀𝖾 : {html.escape(content)}</b>", reply_markup=InlineKeyboardMarkup(btn))
+        await message.reply_text("<b>Your request has been added! Please wait for some time.</b>")
     except Exception as e:
         await message.reply_text(f"Error: {e}")
 
@@ -637,7 +590,7 @@ async def shortlink(bot, message):
             f"<code>/shortlink your_shortener_website your_shortener_api</code>\n\n"
             f"<b>📌 Example</b>\n<code>/shortlink kpslink.in e3d82cdf8f9f4783c42170b515d1c271fb1c4500</code>\n\n"
             f"<blockquote>✅ That's it! Enjoy earning 💲\n⭐ Trusted site: https://kpslink.in</blockquote>\n\n"
-            f"❓ Any doubt? Ask here ›  {OWNER_LNK}")
+            f"❓ Any doubt? Ask here ›  {OWNER_LINK}")
     elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
         grpid = message.chat.id
         title = message.chat.title
@@ -651,7 +604,7 @@ async def shortlink(bot, message):
     else:
         pass
     try:
-        command, shortlink_url, api = data.split(" ")
+        command, shortlink_url, api = data.split()
     except:
         return await message.reply_text("<b>⚠️ Command incomplete</b>\n\n<blockquote>Send the shortener website and its API with the command.</blockquote>\n\n<b>📌 Format</b>\n<code>/shortlink kpslink.in e3d82cdf8f9f4783c42170b515d1c271fb1c4500</code>")
     reply = await message.reply_text("<b>⏳ Please wait…</b>")
@@ -664,6 +617,8 @@ async def shortlink(bot, message):
     
 @Client.on_message(filters.command("setshortlinkoff"))
 async def offshortlink(bot, message):
+    if not message.from_user:
+        return await message.reply("<b>Turn off anonymous admin, then send this command again.</b>")
     chat_type = message.chat.type
     if chat_type == enums.ChatType.PRIVATE:
         return await message.reply_text("<b>👥 Groups only</b>\n\n<blockquote>Use this command in your own group.</blockquote>")
@@ -682,6 +637,8 @@ async def offshortlink(bot, message):
     
 @Client.on_message(filters.command("setshortlinkon"))
 async def onshortlink(bot, message):
+    if not message.from_user:
+        return await message.reply("<b>Turn off anonymous admin, then send this command again.</b>")
     chat_type = message.chat.type
     if chat_type == enums.ChatType.PRIVATE:
         return await message.reply_text("<b>👥 Groups only</b>\n\n<blockquote>Use this command in your own group.</blockquote>")
@@ -796,67 +753,6 @@ async def stop_button(bot, message):
     await msg.edit("**✅️ 𝙱𝙾𝚃 𝙸𝚂 𝚁𝙴𝚂𝚃𝙰𝚁𝚃𝙴𝙳. 𝙽𝙾𝚆 𝚈𝙾𝚄 𝙲𝙰𝙽 𝚄𝚂𝙴 𝙼𝙴**")
     os.execl(sys.executable, sys.executable, *sys.argv)
 
-@Client.on_message(filters.command("nofsub"))
-async def nofsub(client, message):
-    userid = message.from_user.id if message.from_user else None
-    if not userid:
-        return await message.reply("<b>🕵️ Anonymous admin</b>\n\n<blockquote>Turn off anonymous admin, then send this command again.</blockquote>")
-    chat_type = message.chat.type
-    if chat_type == enums.ChatType.PRIVATE:
-        return await message.reply_text("<b>👥 Groups only</b>\n\n<blockquote>Try this command in your own group.</blockquote>")
-    elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
-        grpid = message.chat.id
-        title = message.chat.title
-    else:
-        return
-    userid = message.from_user.id
-    user = await client.get_chat_member(grpid, userid)
-    if user.status != enums.ChatMemberStatus.ADMINISTRATOR and user.status != enums.ChatMemberStatus.OWNER and userid not in ADMINS:
-        return
-    else:
-        pass
-    await save_group_settings(grpid, 'fsub', None)
-    await message.reply_text(f"<b>Successfully removed force subscribe from {title}.</b>")
-
-@Client.on_message(filters.command('fsub'))
-async def fsub(client, message):
-    userid = message.from_user.id if message.from_user else None
-    if not userid:
-        return await message.reply("<b>🕵️ Anonymous admin</b>\n\n<blockquote>Turn off anonymous admin, then send this command again.</blockquote>")
-    chat_type = message.chat.type
-    if chat_type == enums.ChatType.PRIVATE:
-        return await message.reply_text("<b>👥 Groups only</b>\n\n<blockquote>Try this command in your own group.</blockquote>")
-    elif chat_type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
-        grpid = message.chat.id
-        title = message.chat.title
-    else:
-        return
-    userid = message.from_user.id
-    user = await client.get_chat_member(grpid, userid)
-    if user.status != enums.ChatMemberStatus.ADMINISTRATOR and user.status != enums.ChatMemberStatus.OWNER and userid not in ADMINS:
-        return
-    else:
-        pass
-    try:
-        ids = message.text.split(" ", 1)[1]
-        fsub_ids = [int(id) for id in ids.split()]
-    except IndexError:
-        return await message.reply_text("<b>Command Incomplete!\n\nAdd Multiple Channel By Seperate Space. Like: /fsub id1 id2 id3</b>")
-    except ValueError:
-        return await message.reply_text('<b>Make Sure Ids are Integer.</b>')        
-    channels = "Channels:\n"
-    for id in fsub_ids:
-        try:
-            chat = await client.get_chat(id)
-        except Exception as e:
-            return await message.reply_text(f"<b>{id} is invalid!\nMake sure this bot admin in that channel.\n\nError - {e}</b>")
-        if chat.type != enums.ChatType.CHANNEL:
-            return await message.reply_text(f"<b>{id} is not channel.</b>")
-        channels += f'{chat.title}\n'
-    await save_group_settings(grpid, 'fsub', fsub_ids)
-    await message.reply_text(f"<b>Successfully set force channels for {title} to\n\n{channels}\n\nYou can remove it by /nofsub.</b>")
-        
-
 @Client.on_message(filters.command("add_premium"))
 async def give_premium_cmd_handler(client, message):
     if not (PREMIUM_MODE or REFERRAL_MODE):
@@ -876,10 +772,13 @@ async def give_premium_cmd_handler(client, message):
             user_data = {"id": user_id, "expiry_time": expiry_time} 
             await db.update_user(user_data)  # Use the update_user method to update or insert user data
             await message.reply_text("Premium access added to the user.")            
-            await client.send_message(
+            try:
+                await client.send_message(
                 chat_id=user_id,
                 text=f"<b>ᴘʀᴇᴍɪᴜᴍ ᴀᴅᴅᴇᴅ ᴛᴏ ʏᴏᴜʀ ᴀᴄᴄᴏᴜɴᴛ ꜰᴏʀ {time} ᴇɴᴊᴏʏ 😀\n</b>",                
             )
+            except Exception:
+                await message.reply_text("The user could not be notified (they have not started the bot, or blocked it).")
         else:
             await message.reply_text("Invalid time format. Please use '1day for days', '1hour for hours', or '1min for minutes', or '1month for months' or '1year for year'")
     else:
@@ -904,10 +803,13 @@ async def remove_premium_cmd_handler(client, message):
             user_data = {"id": user_id, "expiry_time": expiry_time}  # Using "id" instead of "user_id"
             await db.update_user(user_data)  # Use the update_user method to update or insert user data
             await message.reply_text("Premium access removed to the user.")
-            await client.send_message(
+            try:
+                await client.send_message(
                 chat_id=user_id,
-                text="<b>premium removed by admins \n\n Contact Admin if this is mistake \n\n 👮 Admin : {} \n</b>".format(OWNER_LNK),                
+                text="<b>premium removed by admins \n\n Contact Admin if this is mistake \n\n 👮 Admin : {} \n</b>".format(OWNER_LINK),                
             )
+            except Exception:
+                await message.reply_text("The user could not be notified (they have not started the bot, or blocked it).")
         else:
             await message.reply_text("Invalid time format.'")
     else:
@@ -917,7 +819,7 @@ async def remove_premium_cmd_handler(client, message):
 async def plans_cmd_handler(client, message):
     if not PREMIUM_MODE:
         return
-    btn = [[InlineKeyboardButton("🧾 Send payment receipt", url=OWNER_LNK)],
+    btn = [[InlineKeyboardButton("🧾 Send payment receipt", url=OWNER_LINK)],
            [InlineKeyboardButton("✖️ Close", callback_data="close_data")]]
     await message.reply_photo(photo=PAYMENT_QR, caption=PAYMENT_TEXT, reply_markup=InlineKeyboardMarkup(btn))
 
@@ -947,24 +849,5 @@ async def check_plans_cmd(client, message):
         rows.insert(0, [InlineKeyboardButton("⚡ Free 5-minute trial", callback_data="get_trail")])
     await message.reply_text(script.NOPLAN_TXT, reply_markup=InlineKeyboardMarkup(rows + [close]))
 
-@Client.on_message(filters.command("totalrequests") & filters.private & filters.user(ADMINS))
-async def total_requests(client, message):
-    if join_db().isActive():
-        total = await join_db().get_all_users_count()
-        await message.reply_text(
-            text=f"Total Requests: {total}",
-            parse_mode=enums.ParseMode.MARKDOWN,
-            link_preview_options=NO_PREVIEW
-        )
-
-@Client.on_message(filters.command("purgerequests") & filters.private & filters.user(ADMINS))
-async def purge_requests(client, message):   
-    if join_db().isActive():
-        await join_db().delete_all_users()
-        await message.reply_text(
-            text="Purged All Requests.",
-            parse_mode=enums.ParseMode.MARKDOWN,
-            link_preview_options=NO_PREVIEW
-        )
 
 

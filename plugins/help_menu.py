@@ -7,14 +7,14 @@ from pyrogram import Client, filters, enums
 from pyrogram.errors import MessageNotModified
 from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup, CallbackQuery
 
-from info import ADMINS, PICS
+from info import ADMINS, START_PICTURES
 from menu_data import FEATURES, HOME_TEXT, PER_PAGE
 
 # callback_data used by buttons on messages sent before this menu existed
 OLD_BUTTONS = {
     "manuelfilter": "manual", "button": "buttons", "autofilter": "auto", "coct": "connect",
     "store_file": "store", "r_txt": "rename", "s_txt": "stream", "tele": "telegraph",
-    "ytdl": "video", "share": "share", "song": "song", "json": "json", "sticker": "sticker",
+    "share": "share", "json": "json", "sticker": "sticker",
 }
 OLD_MENUS = ("help", "filters", "global_filters", "admin", "extra")
 
@@ -75,7 +75,7 @@ async def help_command(client, message):
     if message.chat.type != enums.ChatType.PRIVATE:
         user_id = None
     text, markup = menu_page(user_id)
-    await message.reply_photo(photo=random.choice(PICS), caption=text, reply_markup=markup,
+    await message.reply_photo(photo=random.choice(START_PICTURES), caption=text, reply_markup=markup,
                               parse_mode=enums.ParseMode.HTML)
 
 
@@ -99,8 +99,11 @@ async def help_buttons(client, query: CallbackQuery):
 
     text, markup = result
     try:
-        await query.message.edit_text(text, reply_markup=markup, parse_mode=enums.ParseMode.HTML,
-                                      link_preview_options=NO_PREVIEW)
+        if query.message.photo:  # /help and /start are photos: change the caption
+            await query.message.edit_caption(text, reply_markup=markup, parse_mode=enums.ParseMode.HTML)
+        else:
+            await query.message.edit_text(text, reply_markup=markup, parse_mode=enums.ParseMode.HTML,
+                                          link_preview_options=NO_PREVIEW)
     except MessageNotModified:
         pass
     await query.answer()

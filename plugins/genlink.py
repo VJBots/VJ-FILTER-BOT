@@ -23,14 +23,17 @@ async def allowed(_, __, message):
 async def gen_link_s(bot, message):
     if not message.from_user:
         return await message.reply("Send this command in my private chat.")
-    vj = await bot.ask(chat_id = message.from_user.id, text = "Now Send Me Your Message Which You Want To Store.")
+    try:
+        vj = await bot.ask(chat_id = message.from_user.id, text = "Now Send Me Your Message Which You Want To Store.")
+    except Exception:
+        return await message.reply("Start me in private chat first, then send this command again.")
     if vj.text == "/cancel":
         return await vj.reply("Cancelled.")
     file_type = vj.media
     if file_type not in [enums.MessageMediaType.VIDEO, enums.MessageMediaType.AUDIO, enums.MessageMediaType.DOCUMENT]:
         return await vj.reply("Send me only video,audio,file or document.")
     if vj.has_protected_content and message.from_user.id not in ADMINS:
-        return await message.reply("okDa")
+        return await message.reply("This file is protected, so it can't be stored.")
     file_id = unpack_new_file_id(getattr(vj, file_type.value).file_id)
     string = 'filep_' if message.command[0].lower() == "plink" else 'file_'
     string += file_id

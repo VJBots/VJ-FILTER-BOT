@@ -42,9 +42,9 @@ async def save_group(bot, message):
             return
         buttons = [[
             InlineKeyboardButton('Support Group', url=f'https://t.me/{SUPPORT_CHAT}'),
-            InlineKeyboardButton('Updates Channel', url=CHNL_LNK)
+            InlineKeyboardButton('Updates Channel', url=UPDATES_CHANNEL_LINK)
         ],[
-            InlineKeyboardButton("Bot Owner", url=OWNER_LNK)
+            InlineKeyboardButton("Bot Owner", url=OWNER_LINK)
         ]]
         reply_markup=InlineKeyboardMarkup(buttons)
         await message.reply_text(
@@ -62,9 +62,9 @@ async def save_group(bot, message):
                         pass
                 button = [[
                     InlineKeyboardButton('Support Group', url=f'https://t.me/{SUPPORT_CHAT}'),
-                    InlineKeyboardButton('Updates Channel', url=CHNL_LNK)
+                    InlineKeyboardButton('Updates Channel', url=UPDATES_CHANNEL_LINK)
                 ],[
-                    InlineKeyboardButton("Bot Owner", url=OWNER_LNK)
+                    InlineKeyboardButton("Bot Owner", url=OWNER_LINK)
                 ]]
                 temp.MELCOW[message.chat.id] = await message.reply_text(
                     text=(script.MELCOW_ENG.format(u.mention, message.chat.title)),
@@ -86,7 +86,7 @@ async def leave_a_chat(bot, message):
     try:
         buttons = [[
             InlineKeyboardButton('Support Group',url=f'https://t.me/{SUPPORT_CHAT}'),
-            InlineKeyboardButton("Bot Owner", url=OWNER_LNK)
+            InlineKeyboardButton("Bot Owner", url=OWNER_LINK)
         ],[
             InlineKeyboardButton('Use Me Here', url=f'https://t.me/{SUPPORT_CHAT}')
         ]]
