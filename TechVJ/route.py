@@ -30,6 +30,18 @@ _streamers = {}  # client index -> ByteStreamer
 _env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(Path(__file__).parent)), autoescape=True)
 
 
+# The page only needs its own inline style and script, the same-origin media file and data: icons.
+PAGE_HEADERS = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": (
+        "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; "
+        "media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    ),
+}
+
+
 def render(**context) -> str:
     return _env.get_template("page.html").render(**context)
 
@@ -46,7 +58,7 @@ def error_response(request: web.Request, status: int, message: str) -> web.Respo
     headers = {"Cache-Control": "no-store"}
     if "text/html" in request.headers.get("Accept", "") and request.method != "HEAD":
         return web.Response(
-            text=render(error=status, message=message), status=status, content_type="text/html", headers=headers
+            text=render(error=status, message=message), status=status, content_type="text/html", headers=PAGE_HEADERS
         )
     return web.Response(text=message, status=status, headers=headers)
 
@@ -126,7 +138,7 @@ async def watch_handler(request: web.Request):
     return web.Response(
         text=html,
         content_type="text/html",
-        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"},
+        headers=PAGE_HEADERS,
     )
 
 

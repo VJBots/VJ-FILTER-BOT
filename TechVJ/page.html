@@ -2,74 +2,401 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>{{ name if not error else error }} · VJ Filter Bot</title>
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0c0e17" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f3f8" media="(prefers-color-scheme: light)">
+<title>{{ name if not error else "Link problem" }} - VJ Filter Bot</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%238b9cff'/%3E%3Cpath d='M12 9.5v13l11-6.5z' fill='%230c0e17'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--text:#15171c;--muted:#646b78;--line:#e2e4e9;--accent:#2563eb;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1014;--card:#171a21;--text:#eef0f4;--muted:#9aa2b1;--line:#2a2f3a;--accent:#3b82f6}}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{width:100%;max-width:860px;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-video{display:block;width:100%;max-height:70vh;background:#000}
-audio{display:block;width:calc(100% - 40px);margin:20px 20px 0}
-.body{padding:20px}
-h1{margin:0;font-size:18px;overflow-wrap:anywhere}
-p{margin:6px 0 0;color:var(--muted)}
-.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.btn{flex:1 1 160px;min-height:46px;display:grid;place-items:center;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-weight:600;font-size:15px;text-decoration:none;cursor:pointer}
-.btn.main{background:var(--accent);border-color:var(--accent);color:#fff}
-#warn{color:#d97706}
+:root{
+  --bg:#0c0e17;--surface:#141829;--surface-2:#1b2036;--line:#272d45;
+  --text:#eef1fa;--muted:#99a2bd;--accent:#8b9cff;--accent-ink:#0c0e17;--warn:#f5b45a;--danger:#ff8a8a;
+  --shadow:0 24px 60px -24px rgba(0,0,0,.7);
+  --radius:20px;
+  color-scheme:dark light;
+}
+@media (prefers-color-scheme:light){
+  :root{
+    --bg:#f2f3f8;--surface:#ffffff;--surface-2:#eceef6;--line:#dcdfec;
+    --text:#151a2c;--muted:#5d6682;--accent:#3d4fe0;--accent-ink:#ffffff;--warn:#a85d00;--danger:#c62f2f;
+    --shadow:0 24px 50px -28px rgba(30,40,90,.35);
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--text);
+  font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI Variable","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.page{width:100%;max-width:980px;margin:0 auto;padding:18px 16px 40px}
+@media (min-width:720px){.page{padding:28px 24px 56px}}
+
+/* ---------- brand bar ---------- */
+.brand{display:flex;align-items:center;gap:10px;margin:0 2px 18px;font-weight:650;letter-spacing:-.01em}
+.brand svg{width:30px;height:30px;flex:none}
+.brand span{font-size:15px;color:var(--muted)}
+
+/* ---------- stage ---------- */
+.stage{
+  position:relative;overflow:hidden;background:#000;border-radius:var(--radius);
+  box-shadow:var(--shadow);outline:1px solid rgba(255,255,255,.06);outline-offset:-1px;
+}
+.stage.video{aspect-ratio:16/9;max-height:74vh;max-height:74dvh;width:100%}
+.stage video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.stage.audio,.stage.file{
+  background:radial-gradient(120% 140% at 50% 0%,var(--surface-2) 0%,var(--surface) 70%);
+  outline-color:var(--line);display:grid;place-items:center;padding:34px 20px 26px;
+}
+.stage.audio{gap:22px;grid-template-rows:auto auto}
+.stage.audio audio{width:100%;max-width:560px;display:block}
+
+/* audio disc: spins only while playing */
+.disc{
+  width:min(52vw,200px);aspect-ratio:1;border-radius:50%;position:relative;display:grid;place-items:center;
+  background:repeating-radial-gradient(circle at 50% 50%,#10131f 0 2px,#181c2b 2px 4px);
+  box-shadow:0 18px 40px -18px rgba(0,0,0,.65),inset 0 0 0 2px rgba(255,255,255,.05);
+  animation:spin 7s linear infinite;animation-play-state:paused;
+}
+.disc.playing{animation-play-state:running}
+.disc::before{content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 20deg,transparent 0 20%,rgba(255,255,255,.07) 26%,transparent 34% 70%,rgba(255,255,255,.05) 76%,transparent 84%)}
+.label{
+  width:36%;aspect-ratio:1;border-radius:50%;background:var(--accent);color:var(--accent-ink);
+  display:grid;place-items:center;font-weight:800;font-size:clamp(11px,2.4vw,15px);letter-spacing:.02em;text-transform:uppercase;
+  position:relative;box-shadow:0 0 0 5px rgba(0,0,0,.35);
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* generic file card */
+.filecard{display:grid;justify-items:center;gap:14px;text-align:center}
+.badge{
+  position:relative;width:112px;height:140px;border-radius:16px;background:var(--surface-2);
+  border:1px solid var(--line);display:grid;place-items:end center;padding-bottom:22px;
+  font-weight:800;font-size:20px;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);
+}
+.badge::before{content:"";position:absolute;top:-1px;right:-1px;width:34px;height:34px;border-radius:0 16px 0 14px;
+  background:var(--bg);border-left:1px solid var(--line);border-bottom:1px solid var(--line)}
+.badge::after{content:"";position:absolute;left:22px;right:22px;top:46px;height:34px;
+  background:linear-gradient(var(--line),var(--line)) 0 0/100% 3px no-repeat,
+             linear-gradient(var(--line),var(--line)) 0 14px/70% 3px no-repeat,
+             linear-gradient(var(--line),var(--line)) 0 28px/85% 3px no-repeat}
+.filecard p{margin:0;color:var(--muted);font-size:14px;max-width:34ch}
+
+/* loading + error overlay on the video */
+.spin{
+  position:absolute;inset:0;display:none;place-items:center;pointer-events:none;
+}
+.spin.on{display:grid}
+.spin i{width:46px;height:46px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:spin .8s linear infinite}
+
+/* ---------- info + actions ---------- */
+.info{margin-top:22px}
+h1{margin:0;font-size:clamp(1.2rem,2.2vw + .7rem,1.75rem);line-height:1.25;letter-spacing:-.02em;font-weight:700;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.meta li{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;
+  background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:13.5px;font-weight:550;
+}
+.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:22px}
+.btn{
+  min-height:50px;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0 18px;
+  border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--text);
+  font:inherit;font-weight:650;font-size:15.5px;text-decoration:none;cursor:pointer;
+  transition:background-color .15s,border-color .15s,transform .1s;-webkit-tap-highlight-color:transparent;
+}
+.btn svg{width:19px;height:19px;flex:none}
+.btn:hover{background:var(--surface-2);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.btn:active{transform:scale(.985)}
+.btn.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.main:hover{background:color-mix(in srgb,var(--accent) 88%,#fff)}
+.btn[hidden]{display:none}
+@media (max-width:559px){.btn.main,.actions>:nth-child(2):last-child{grid-column:1/-1}.actions{grid-template-columns:1fr 1fr}}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:12px}
+
+.speed{margin-top:22px;display:grid;gap:10px}
+.speed .row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:420px}
+.speed[hidden]{display:none}
+.speed b{font-size:14px;font-weight:650;color:var(--muted)}
+.chip{
+  min-height:40px;padding:0 6px;border-radius:999px;border:1px solid var(--line);background:var(--surface);
+  color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;
+}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+
+.note{
+  margin-top:18px;padding:13px 15px;border-radius:14px;border:1px solid color-mix(in srgb,var(--warn) 45%,var(--line));
+  background:color-mix(in srgb,var(--warn) 10%,var(--surface));font-size:14.5px;
+}
+.note[hidden]{display:none}
+.note strong{display:block;margin-bottom:2px}
+.note button{margin-top:10px}
+
+/* ---------- toast ---------- */
+.toast{
+  position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);padding:11px 16px;border-radius:14px;
+  background:var(--text);color:var(--bg);font-size:14.5px;font-weight:600;box-shadow:var(--shadow);
+  transition:opacity .2s,transform .2s;
+}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{background:none;border:0;color:inherit;font:inherit;font-weight:750;text-decoration:underline;cursor:pointer;padding:4px}
+
+/* ---------- error page ---------- */
+.problem{margin-top:8vh;display:grid;justify-items:center;text-align:center;gap:12px;padding:0 4px}
+.problem .code{
+  width:92px;height:92px;border-radius:26px;display:grid;place-items:center;background:var(--surface);
+  border:1px solid var(--line);font-size:30px;font-weight:800;letter-spacing:-.02em;color:var(--danger);
+}
+.problem h1{font-size:clamp(1.4rem,3vw + .6rem,2rem)}
+.problem p{margin:0;color:var(--muted);max-width:46ch}
+.problem .detail{font-size:14px;padding:5px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.problem .actions{width:min(100%,420px)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  .disc{animation:none}
+}
 </style>
 </head>
 <body>
-<main>
-<header style="display:flex;align-items:center;gap:10px;padding:12px 16px;font-weight:700"><img src="https://i.ibb.co/dJ0gpJf1/photo-2025-06-16-12-07-05-7516517596376596504.jpg" alt="" width="36" height="36" style="border-radius:8px">VJ Filter Bot</header>
+<div class="page">
+  <header class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--accent)"/><path d="M12 9.5v13l11-6.5z" fill="var(--accent-ink)"/></svg>
+    <span>VJ Filter Bot</span>
+  </header>
+
 {% if error %}
-  <div class="body">
-    <h1>{{ error }} · {{ message }}</h1>
-    <p>Go back to the bot and tap <b>Stream / Download</b> again for a fresh link.</p>
-  </div>
+  {% set titles = {403: "This link isn't valid", 404: "File not found", 416: "That part of the file isn't available", 502: "File storage is unreachable", 500: "Something went wrong"} %}
+  <main class="problem">
+    <div class="code" aria-hidden="true">{{ error }}</div>
+    <h1>{{ titles.get(error, "This page couldn't be opened") }}</h1>
+    <p>Go back to the bot and tap <b>Stream / Download</b> again to get a fresh link.</p>
+    {% if message %}<span class="detail">{{ message }}</span>{% endif %}
+    {% if error >= 500 %}
+    <div class="actions"><button class="btn main" type="button" onclick="location.reload()">Try again</button></div>
+    {% endif %}
+  </main>
 {% else %}
-  {% if kind != "file" %}<{{ kind }} id="player" controls playsinline preload="metadata" src="{{ stream }}"></{{ kind }}>{% endif %}
-  <div class="body">
-    <h1>{{ name }}</h1>
-    <p>{{ size }}</p>
-    <p id="warn" role="alert" hidden>Your browser can't play this format. Download it or open it in a player app.</p>
-    <div class="actions">
-      <a class="btn main" id="download" href="{{ download }}" download>Download</a>
-      {% if kind != "file" %}<a class="btn" id="open" hidden>Open in player app</a>{% endif %}
-      <button class="btn" type="button" id="copy">Copy link</button>
+  {% set ext = (name.rsplit('.', 1)[-1] if '.' in name else 'file')[:5] %}
+  <main>
+    {% if kind == "video" %}
+    <div class="stage video">
+      <video id="player" controls playsinline preload="metadata" src="{{ stream }}"></video>
+      <div class="spin" id="spin"><i></i></div>
     </div>
-  </div>
+    {% elif kind == "audio" %}
+    <div class="stage audio">
+      <div class="disc" id="disc" aria-hidden="true"><div class="label">{{ ext }}</div></div>
+      <audio id="player" controls preload="metadata" src="{{ stream }}"></audio>
+    </div>
+    {% else %}
+    <div class="stage file">
+      <div class="filecard">
+        <div class="badge" aria-hidden="true">{{ ext }}</div>
+        <p>This file can't be played in the browser. Download it to open it on your device.</p>
+      </div>
+    </div>
+    {% endif %}
+
+    <section class="info">
+      <h1>{{ name }}</h1>
+      <ul class="meta">
+        <li>{{ size }}</li>
+        <li>{{ ext }} {{ "video" if kind == "video" else ("audio" if kind == "audio" else "file") }}</li>
+      </ul>
+
+      <div class="note" id="warn" role="alert" hidden>
+        <strong id="warn-title">This browser can't play the file</strong>
+        <span id="warn-text">Download it or open it in a player app such as VLC.</span>
+        <div><button class="btn" type="button" id="retry" hidden>Try again</button></div>
+      </div>
+
+      <div class="actions">
+        <a class="btn main" id="download" href="{{ download }}" download>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>
+          Download
+        </a>
+        {% if kind != "file" %}
+        <a class="btn" id="open" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>
+          Open in app
+        </a>
+        {% endif %}
+        <button class="btn" type="button" id="copy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
+          <span id="copy-label">Copy link</span>
+        </button>
+      </div>
+
+      {% if kind != "file" %}
+      <div class="speed" id="speed" role="group" aria-label="Playback speed">
+        <b>Playback speed</b>
+        <div class="row">
+          <button class="chip" type="button" data-rate="0.5" aria-pressed="false">0.5x</button>
+          <button class="chip" type="button" data-rate="1" aria-pressed="true">1x</button>
+          <button class="chip" type="button" data-rate="1.25" aria-pressed="false">1.25x</button>
+          <button class="chip" type="button" data-rate="1.5" aria-pressed="false">1.5x</button>
+          <button class="chip" type="button" data-rate="2" aria-pressed="false">2x</button>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-act" hidden></button></div>
+{% endif %}
+</div>
+
+{% if not error %}
 <script>
 (function () {
+  'use strict';
   var link = document.getElementById('download').href;
-  var copy = document.getElementById('copy');
-  copy.onclick = function () {
-    function manual() { window.prompt('Copy this link', link); }
-    if (!navigator.clipboard) return manual();
-    navigator.clipboard.writeText(link).then(function () { copy.textContent = 'Copied'; }, manual);
-  };
-  var player = document.getElementById('player');
-  if (!player) return;
-  function warn() { document.getElementById('warn').hidden = false; }
-  player.addEventListener('error', warn);
-  if (player.error) warn();
-  var open = document.getElementById('open'), ua = navigator.userAgent;
-  if (/Android/i.test(ua)) {
-    var u = new URL(link);
-    open.href = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=' + u.protocol.slice(0, -1) +
-                ';action=android.intent.action.VIEW;type={{ kind }}/*;end';
-  } else if (/iPad|iPhone|iPod/.test(ua)) {
-    open.href = 'vlc-x-callback://x-callback-url/stream?url=' + encodeURIComponent(link);
-  } else {
-    open.href = 'vlc://' + link;
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---- toast ---- */
+  var toast = $('toast'), toastText = $('toast-text'), toastAct = $('toast-act'), toastTimer = 0, toastCb = null;
+  function say(text, actLabel, cb) {
+    toastText.textContent = text;
+    toastCb = cb || null;
+    toastAct.hidden = !actLabel;
+    toastAct.textContent = actLabel || '';
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, actLabel ? 7000 : 2200);
   }
-  open.hidden = false;
+  toastAct.addEventListener('click', function () {
+    toast.classList.remove('show');
+    if (toastCb) toastCb();
+  });
+
+  /* ---- copy link ---- */
+  var copyBtn = $('copy');
+  copyBtn.addEventListener('click', function () {
+    function done() { say('Link copied'); }
+    function fallback() {
+      var box = document.createElement('textarea');
+      box.value = link; box.setAttribute('readonly', '');
+      box.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(box); box.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(box);
+      if (ok) done(); else window.prompt('Copy this link', link);
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(link).then(done, fallback);
+    else fallback();
+  });
+
+  var player = $('player');
+  if (!player) return;
+
+  /* ---- open in a player app ---- */
+  var open = $('open'), ua = navigator.userAgent;
+  if (open) {
+    try {
+      var u = new URL(link);
+      if (/Android/i.test(ua)) {
+        open.href = 'intent://' + u.host + u.pathname + u.search + '#Intent;scheme=' + u.protocol.slice(0, -1) +
+                    ';action=android.intent.action.VIEW;type={{ kind }}/*;end';
+      } else if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        open.href = 'vlc-x-callback://x-callback-url/stream?url=' + encodeURIComponent(link);
+      } else {
+        open.href = 'vlc://' + link;
+      }
+      open.hidden = false;
+    } catch (e) { open.hidden = true; }
+  }
+
+  /* ---- playback problems ---- */
+  var warn = $('warn'), warnTitle = $('warn-title'), warnText = $('warn-text'), retry = $('retry'), spin = $('spin');
+  function showSpin(on) { if (spin) spin.classList.toggle('on', on && !player.error); }
+  function problem() {
+    showSpin(false);
+    var code = player.error ? player.error.code : 0;
+    if (code === 4) {            /* MEDIA_ERR_SRC_NOT_SUPPORTED */
+      warnTitle.textContent = "This browser can't play the file";
+      warnText.textContent = 'Download it or open it in a player app such as VLC.';
+      retry.hidden = true;
+    } else if (code === 2) {     /* MEDIA_ERR_NETWORK */
+      warnTitle.textContent = 'The connection dropped';
+      warnText.textContent = 'Check your internet and try again. If it keeps happening, the link may have expired.';
+      retry.hidden = false;
+    } else {
+      warnTitle.textContent = "The file couldn't be played";
+      warnText.textContent = 'Try again, or download it to watch on your device.';
+      retry.hidden = false;
+    }
+    warn.hidden = false;
+  }
+  player.addEventListener('error', problem);
+  if (player.error) problem();
+  retry.addEventListener('click', function () {
+    var t = player.currentTime || 0;
+    warn.hidden = true;
+    player.load();
+    player.addEventListener('loadedmetadata', function once() {
+      player.removeEventListener('loadedmetadata', once);
+      try { player.currentTime = t; } catch (e) {}
+    });
+  });
+  ['waiting', 'seeking', 'loadstart'].forEach(function (n) { player.addEventListener(n, function () { showSpin(true); }); });
+  ['playing', 'canplay', 'seeked', 'loadeddata'].forEach(function (n) { player.addEventListener(n, function () { showSpin(false); }); });
+
+  /* ---- audio disc ---- */
+  var disc = $('disc');
+  if (disc) {
+    player.addEventListener('play', function () { disc.classList.add('playing'); });
+    ['pause', 'ended'].forEach(function (n) { player.addEventListener(n, function () { disc.classList.remove('playing'); }); });
+  }
+
+  /* ---- speed ---- */
+  var chips = Array.prototype.slice.call(document.querySelectorAll('.chip'));
+  function setRate(rate) {
+    player.playbackRate = rate;
+    chips.forEach(function (c) { c.setAttribute('aria-pressed', String(parseFloat(c.dataset.rate) === rate)); });
+  }
+  chips.forEach(function (c) { c.addEventListener('click', function () { setRate(parseFloat(c.dataset.rate)); }); });
+
+  /* ---- remember where you stopped (per file, in this browser only) ---- */
+  var key = 'pos:' + location.pathname, lastSave = 0;
+  function store(v) { try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, String(v)); } catch (e) {} }
+  function fetchSaved() { try { return parseFloat(localStorage.getItem(key)) || 0; } catch (e) { return 0; } }
+  function fmt(s) {
+    s = Math.floor(s);
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+  }
+  player.addEventListener('loadedmetadata', function () {
+    var saved = fetchSaved();
+    if (saved > 10 && isFinite(player.duration) && saved < player.duration - 15) {
+      try { player.currentTime = saved; } catch (e) { return; }
+      say('Continuing from ' + fmt(saved), 'Start over', function () { player.currentTime = 0; store(null); });
+    }
+  });
+  player.addEventListener('timeupdate', function () {
+    var now = Date.now();
+    if (now - lastSave > 4000 && player.currentTime > 0) { lastSave = now; store(player.currentTime); }
+  });
+  player.addEventListener('ended', function () { store(null); });
+
+  /* ---- keyboard: space/k play, arrows seek, f fullscreen, m mute ---- */
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var t = e.target, tag = t && t.tagName;
+    if (t === player || tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+    var k = e.key.toLowerCase();
+    if (k === ' ' || k === 'k') { e.preventDefault(); player.paused ? player.play() : player.pause(); }
+    else if (k === 'arrowright') { player.currentTime += 10; }
+    else if (k === 'arrowleft') { player.currentTime -= 10; }
+    else if (k === 'm') { player.muted = !player.muted; }
+    else if (k === 'f' && player.requestFullscreen) { document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen(); }
+  });
 })();
 </script>
 {% endif %}
-</main>
 </body>
 </html>
