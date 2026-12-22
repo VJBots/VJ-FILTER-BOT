@@ -107,10 +107,17 @@ def _save_file(media):
     }
 
     # The very same Telegram file is skipped.
+    # If its stored name is wrong (e.g. only "mkv"), indexing again repairs it.
     for collection in FILE_COLLECTIONS:
-        if collection.find_one({'file_id': file_id}, {'_id': 1}):
-            logger.info("%s is already saved.", file_name)
-            return False, 0
+        old = collection.find_one({'file_id': file_id}, {'file_name': 1})
+        if old:
+            if old.get('file_name') == new_file_name:
+                logger.info("%s is already saved.", file_name)
+                return False, 0
+            collection.update_one({'_id': old['_id']}, {'$set': file})
+            invalidate_cache()
+            logger.info("%s: saved name repaired.", file_name)
+            return True, 1
 
     # Same name and size but a new file (e.g. re-sent with a new thumbnail): the new one replaces
     # the old entry. Same name with a different size is a different file and is saved normally.
@@ -182,6 +189,10 @@ def clean_file_name(file_name):
     """Clean and format the file name: no links, domains, @usernames or brackets, single spaces only."""
     name = "" if file_name is None else str(file_name)
     name = _INVISIBLE.sub("", name)
+    # "@Channel_Movie_Title.mkv": an @username may contain "_", so in a name joined by underscores
+    # it would swallow the whole title. Turn them into spaces first.
+    if name.count(" ") < 2:
+        name = name.replace("_", " ")
     for pattern in (_LINK, _BRACKET_DOMAIN, _DOMAIN, _USERNAME):
         name = pattern.sub(" ", name)
     name = _BRACKETS.sub(" ", name)
