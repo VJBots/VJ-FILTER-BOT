@@ -106,14 +106,23 @@ def _save_file(media):
         'caption': media.caption.html if media.caption else None
     }
 
-    # One indexed lookup per collection.
-    names = [new_file_name, file_name] if file_name else []
-    query = {'$or': [{'file_id': file_id}] + ([{'file_name': {'$in': names}}] if names else [])}
+    # The very same Telegram file is skipped.
     for collection in FILE_COLLECTIONS:
-        found = collection.find_one(query, {'_id': 1})
-        if found:
+        if collection.find_one({'file_id': file_id}, {'_id': 1}):
             logger.info("%s is already saved.", file_name)
             return False, 0
+
+    # Same name and size but a new file (e.g. re-sent with a new thumbnail): the new one replaces
+    # the old entry. Same name with a different size is a different file and is saved normally.
+    if file_name:
+        same = {'file_name': {'$in': [new_file_name, file_name]}, 'file_size': media.file_size}
+        for collection in FILE_COLLECTIONS:
+            old = collection.find_one(same, {'_id': 1})
+            if old:
+                collection.update_one({'_id': old['_id']}, {'$set': file})
+                invalidate_cache()
+                logger.info("%s is updated with the new file.", file_name)
+                return True, 1
 
     now = time.monotonic()
     order = [i for i in range(len(FILE_COLLECTIONS)) if _full_until.get(i, 0) <= now and not _is_full(i)]
